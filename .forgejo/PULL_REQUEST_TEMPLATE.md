@@ -1,7 +1,11 @@
-## Change
+## Goal
 
-Describe the change and link the related issue.
+Closes #
 
-## Verification
+## Changes
 
-List the checks you ran and their results.
+Describe the resulting behavior. Include a docs/changelog/DATETIME-*.md change record.
+
+## Demo
+
+Show the behavior and list checks, exact revision, and evidence links.

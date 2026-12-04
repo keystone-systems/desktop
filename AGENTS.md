@@ -170,3 +170,13 @@ Do not add readiness polling, sleeps, retry/restart loops, or startup/shutdown
 wait guards to hide ordering races. Network readiness MUST NOT block boot,
 login, or shutdown. Daemon startup ordering is not proof that an address is
 assigned; verify the service's binding behavior without a wildcard fallback.
+
+## Issue, review and release workflow
+
+Use the repository Agent workflow and shared ncrmro/agents skills. Keep bug and feature reports in Forgejo issues, reference the issue in the PR, and verify the exact head before requesting independent review. Application changes may squash-merge after required checks and reviews. Policy and workflow files require the human CODEOWNER.
+
+The release-please--main PR is human-only: never merge it, even after approval. A human merge publishes its version; ordinary main commits refresh the same proposal. See docs/software-factory.md.
+
+## Change records
+
+Every change except a generated release proposal includes `docs/changelog/YYYY-MM-DDTHHMMSSZ-<slug>.md` (UTC). Release notes are generated separately from conventional commits by the release-please-style workflow. Never overwrite authored change records to generate release notes.

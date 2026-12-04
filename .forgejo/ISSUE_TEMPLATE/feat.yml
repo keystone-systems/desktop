@@ -26,3 +26,10 @@ body:
       placeholder: e.g. marketing site, astrogator, firmware
     validations:
       required: false
+  - type: input
+    id: revision
+    attributes:
+      label: Installed version or commit
+      description: Include the main revision or release tag and affected host or service.
+    validations:
+      required: false

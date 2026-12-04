@@ -1,0 +1,80 @@
+name: Agent
+on:
+  issues:
+    types: [opened, reopened, labeled]
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+  pull_request_review:
+    types: [submitted]
+  status:
+  workflow_dispatch:
+    inputs:
+      request:
+        description: Task or issue/PR request; repository policy controls merge
+        type: string
+      identity:
+        description: Credential identity for manual tasks
+        type: choice
+        default: implementer
+        options: [implementer, reviewer]
+      model:
+        description: Optional Spark model override
+        type: string
+      thinking:
+        description: Optional Pi thinking override
+        type: string
+      source_run:
+        description: Internal native-event source run; verified by the action
+        type: string
+enable-openid-connect: true
+jobs:
+  forward:
+    # Review events can select a PR workflow revision. No bot/model/package secret here.
+    # Dispatch the protected default-branch entry point, which re-fetches this native event.
+    if: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && (github.event_name == 'pull_request_review' || github.event_name == 'status') }}
+    runs-on: ubuntu-latest
+    container: node:22-bookworm
+    steps:
+      - name: Continue native event on trusted main
+        env:
+          URL: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          SOURCE_RUN: ${{ github.run_id }}
+        run: |
+          node --input-type=module <<'JS'
+          const e=process.env;
+          const r=await fetch(`${e.URL}/api/v1/repos/${e.REPO}/actions/workflows/agent.yaml/dispatches`,{
+            method:'POST',headers:{Authorization:`token ${e.FORGEJO_TOKEN}`,'Content-Type':'application/json'},
+            body:JSON.stringify({ref:'main',inputs:{source_run:e.SOURCE_RUN}})
+          });
+          if(!r.ok) throw new Error(`Event continuation failed: ${r.status}: ${await r.text()}`);
+          JS
+  agent:
+    if: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && (github.event_name != 'pull_request_review' && github.event_name != 'status' && (github.ref == 'refs/heads/main' || github.event_name == 'pull_request_target')) }}
+    runs-on: ubuntu-latest
+    container: node:22-bookworm
+    timeout-minutes: 60
+    concurrency:
+      group: agent-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.source_run || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Fetch pinned private agent package
+        env:
+          PACKAGE_TOKEN: ${{ secrets.AGENT_PACKAGE_TOKEN }}
+          URL: ${{ github.server_url }}
+        run: |
+          git -c http.extraHeader="Authorization: token $PACKAGE_TOKEN" clone --no-checkout "$URL/ncrmro/agents.git" agent-package
+          git -C agent-package checkout --detach 4391107e4605709f1dd49447ec8823cf62398501
+      - name: Agent
+        uses: ./agent-package
+        with:
+          mode: local
+          request: ${{ github.event.inputs.request }}
+          identity: ${{ github.event.inputs.identity || 'implementer' }}
+          trusted-actors: 'ncrmro,ks-release-publisher'
+          automatic-merge: 'true'
+          implementation-token: ${{ secrets.AGENT_IMPLEMENTATION_TOKEN || secrets.NCRMRO_AGENT_IMPLEMENTATION_TOKEN }}
+          review-token: ${{ secrets.AGENT_REVIEW_TOKEN || secrets.NCRMRO_AGENT_REVIEW_TOKEN }}
+          spark-api-key: ${{ secrets.SPARK_OCEAN_API_KEY || secrets.NCRMRO_AGENT_SPARK_API_KEY }}
+          model: ${{ github.event.inputs.model || 'GLM-5.3-Flash-EXL3' }}
+          thinking: ${{ github.event.inputs.thinking || 'low' }}

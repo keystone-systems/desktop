@@ -1,0 +1,43 @@
+name: Release proposal
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Optional previously merged release commit to recover publication
+        type: string
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+jobs:
+  release:
+    if: vars.SOFTWARE_FACTORY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: native
+    timeout-minutes: 20
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          github-server-url: https://git.ncrmro.com
+          fetch-depth: 0
+          persist-credentials: false
+          path: target
+      - name: Fetch pinned release tooling
+        env:
+          PACKAGE_TOKEN: ${{ secrets.AGENT_PACKAGE_TOKEN }}
+          URL: https://git.ncrmro.com
+        run: |
+          git -c http.extraHeader="Authorization: token $PACKAGE_TOKEN" clone --no-checkout "$URL/ncrmro/agents.git" agent-package
+          git -C agent-package checkout --detach 4391107e4605709f1dd49447ec8823cf62398501
+      - name: Publish human-merged version and refresh proposal
+        working-directory: target
+        env:
+          FORGEJO_URL: https://git.ncrmro.com
+          REPO: ${{ github.repository }}
+          RECOVERY_SHA: ${{ github.event.inputs.release_sha }}
+          RELEASE_SHA: ${{ github.event.inputs.release_sha || github.sha }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          RUN_URL: https://git.ncrmro.com/${{ github.repository }}/actions/runs/${{ github.run_number }}
+          RELEASE_HUMANS: 'ncrmro'
+        run: |
+          nix shell github:NixOS/nixpkgs/0968519e14f7aa7d3e9b389682bd74d2b51c8ce8#git-cliff github:NixOS/nixpkgs/0968519e14f7aa7d3e9b389682bd74d2b51c8ce8#nodejs_22 --command node ../agent-package/scripts/release.mjs
