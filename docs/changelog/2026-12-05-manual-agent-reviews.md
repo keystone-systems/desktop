@@ -1,0 +1,5 @@
+# Owner-dispatched independent reviews
+
+Pin the shared action containing Luce reviewer credential and MCP support. Permit ncrmro to dispatch reviewer-only runs from a reviewed branch, using the existing Spark-only runner and existing reviewer credential. The shared reviewer execution path exposes only read and native-review tools, with no target checkout or shell tools. Native automatic events retain their existing trust conditions. Branch protections are unchanged.
+
+This bootstraps reviews of workflow changes before merge. Completion requires an actual native review at the current head, not merely an accepted dispatch. SOFTWARE_FACTORY_ENABLED inherits the enabled owner default; a repository false override can still disable automation. The owner explicitly authorized using Vega's existing repository-scoped implementation credential through this same restricted reviewer tool path. reviewer_account selects Luce or Vega only on an ncrmro manual dispatch; both run with identity=reviewer and no shell, checkout, push or merge tools. The underlying Vega token retains broader permissions; this change does not claim to narrow its API scopes.

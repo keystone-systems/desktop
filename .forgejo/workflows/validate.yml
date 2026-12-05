@@ -9,7 +9,7 @@ on:
 jobs:
   desktop:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: native
+    runs-on: runner-latest
     timeout-minutes: 3
     steps:
       - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262

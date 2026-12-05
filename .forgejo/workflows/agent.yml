@@ -17,6 +17,11 @@ on:
         type: choice
         default: implementer
         options: [implementer, reviewer]
+      reviewer_account:
+        description: Account for owner-dispatched restricted reviews
+        type: choice
+        default: luce
+        options: [luce, vega]
       model:
         description: Optional Spark model override
         type: string
@@ -28,12 +33,32 @@ on:
         type: string
 enable-openid-connect: true
 jobs:
+  triage:
+    # Never triage issues the automation itself opened.
+    if: github.event_name == 'issues' && github.event.action == 'opened' && vars.SOFTWARE_FACTORY_ENABLED != 'true' && (!startsWith(github.event.issue.title, '[Awaiting selection]') && github.event.issue.user.login != 'luce' && github.event.issue.user.login != 'drago' && github.event.issue.user.login != 'vega')
+    runs-on: runner-latest
+    timeout-minutes: 5
+    steps:
+      - name: Assign luce
+        env:
+          TOKEN: ${{ github.token }}
+          API: ${{ github.api_url }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            --request PATCH \
+            --header "Authorization: token ${TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data '{"assignees":["luce"]}' \
+            "${API}/repos/${REPO}/issues/${ISSUE}" > /dev/null
+          echo "assigned luce to ${REPO}#${ISSUE}"
   forward:
     # Review events can select a PR workflow revision. No bot/model/package secret here.
     # Dispatch the protected default-branch entry point, which re-fetches this native event.
     if: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && (github.event_name == 'pull_request_review' || github.event_name == 'status') }}
-    runs-on: ubuntu-latest
-    container: node:22-bookworm
+    runs-on: runner-latest
     steps:
       - name: Continue native event on trusted main
         env:
@@ -43,28 +68,27 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           const e=process.env;
-          const r=await fetch(`${e.URL}/api/v1/repos/${e.REPO}/actions/workflows/agent.yaml/dispatches`,{
+          const r=await fetch(`${e.URL}/api/v1/repos/${e.REPO}/actions/workflows/agent.yml/dispatches`,{
             method:'POST',headers:{Authorization:`token ${e.FORGEJO_TOKEN}`,'Content-Type':'application/json'},
             body:JSON.stringify({ref:'main',inputs:{source_run:e.SOURCE_RUN}})
           });
           if(!r.ok) throw new Error(`Event continuation failed: ${r.status}: ${await r.text()}`);
           JS
   agent:
-    if: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && (github.event_name != 'pull_request_review' && github.event_name != 'status' && (github.ref == 'refs/heads/main' || github.event_name == 'pull_request_target')) }}
-    runs-on: ubuntu-latest
-    container: node:22-bookworm
+    if: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && (github.event_name != 'pull_request_review' && github.event_name != 'status' && (github.ref == 'refs/heads/main' || github.event_name == 'pull_request_target' || (github.event_name == 'workflow_dispatch' && github.actor == 'ncrmro' && github.event.inputs.identity == 'reviewer'))) }}
+    runs-on: agents-latest-spark
     timeout-minutes: 60
     concurrency:
       group: agent-${{ github.event.pull_request.number || github.event.issue.number || github.event.inputs.source_run || github.run_id }}
       cancel-in-progress: false
     steps:
-      - name: Fetch pinned private agent package
+      - name: Fetch current shared agent package
         env:
           PACKAGE_TOKEN: ${{ secrets.AGENT_PACKAGE_TOKEN }}
           URL: ${{ github.server_url }}
         run: |
           git -c http.extraHeader="Authorization: token $PACKAGE_TOKEN" clone --no-checkout "$URL/ncrmro/agents.git" agent-package
-          git -C agent-package checkout --detach 4391107e4605709f1dd49447ec8823cf62398501
+          git -C agent-package checkout --detach origin/main
       - name: Agent
         uses: ./agent-package
         with:
@@ -74,7 +98,7 @@ jobs:
           trusted-actors: 'ncrmro,ks-release-publisher'
           automatic-merge: 'true'
           implementation-token: ${{ secrets.AGENT_IMPLEMENTATION_TOKEN || secrets.NCRMRO_AGENT_IMPLEMENTATION_TOKEN }}
-          review-token: ${{ secrets.AGENT_REVIEW_TOKEN || secrets.NCRMRO_AGENT_REVIEW_TOKEN }}
+          review-token: ${{ github.event_name == 'workflow_dispatch' && github.actor == 'ncrmro' && github.event.inputs.reviewer_account == 'vega' && secrets.AGENT_IMPLEMENTATION_TOKEN || secrets.AGENT_REVIEW_TOKEN || secrets.NCRMRO_AGENT_REVIEW_TOKEN }}
           spark-api-key: ${{ secrets.SPARK_OCEAN_API_KEY || secrets.NCRMRO_AGENT_SPARK_API_KEY }}
           model: ${{ github.event.inputs.model || 'GLM-5.3-Flash-EXL3' }}
           thinking: ${{ github.event.inputs.thinking || 'low' }}

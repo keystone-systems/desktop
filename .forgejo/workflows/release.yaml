@@ -13,7 +13,7 @@ concurrency:
 jobs:
   release:
     if: vars.SOFTWARE_FACTORY_ENABLED == 'true' && github.ref == 'refs/heads/main'
-    runs-on: native
+    runs-on: runner-latest
     timeout-minutes: 20
     steps:
       - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -22,13 +22,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           path: target
-      - name: Fetch pinned release tooling
+      - name: Fetch current release tooling
         env:
           PACKAGE_TOKEN: ${{ secrets.AGENT_PACKAGE_TOKEN }}
           URL: https://git.ncrmro.com
         run: |
           git -c http.extraHeader="Authorization: token $PACKAGE_TOKEN" clone --no-checkout "$URL/ncrmro/agents.git" agent-package
-          git -C agent-package checkout --detach 4391107e4605709f1dd49447ec8823cf62398501
+          git -C agent-package checkout --detach origin/main
       - name: Publish human-merged version and refresh proposal
         working-directory: target
         env:
