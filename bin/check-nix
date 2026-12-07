@@ -1,19 +1,33 @@
 #!/usr/bin/env bash
 # Build every flake check without stopping at the first failure, then report
 # all failures together. Same command locally and in CI.
+#
+# CHECK_NIX_SKIP_KVM=1 skips NixOS VM tests, which need the `kvm` system
+# feature, on builders that cannot run them, and lists them as SKIP. VM tests
+# are recognised by their vm-test-run-* derivation name, because
+# requiredSystemFeatures is not exposed as an attribute of the check.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_RUNTIME_DIR
 
 system=x86_64-linux
-mapfile -t checks < <(
-  nix eval --no-update-lock-file --raw ".#checks.$system" \
-    --apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
+# shellcheck disable=SC2016 # the single-quoted text is a Nix expression
+mapfile -t entries < <(
+  nix eval --no-update-lock-file --raw ".#checks.$system" --apply '
+    checks: builtins.concatStringsSep "\n" (map (name:
+      name + (if builtins.substring 0 12 checks.${name}.name == "vm-test-run-" then " kvm" else "")
+    ) (builtins.attrNames checks))'
 )
-(( ${#checks[@]} > 0 ))
+(( ${#entries[@]} > 0 ))
 
 failed=()
-for check in "${checks[@]}"; do
+skipped=()
+for entry in "${entries[@]}"; do
+  check="${entry%% *}"
+  if [[ "$entry" == *" kvm" && "${CHECK_NIX_SKIP_KVM:-}" == 1 ]]; then
+    skipped+=("$check")
+    continue
+  fi
   echo "::group::$check"
   if ! nix build --no-link --no-update-lock-file -L ".#checks.$system.$check"; then
     failed+=("$check")
@@ -21,8 +35,11 @@ for check in "${checks[@]}"; do
   echo "::endgroup::"
 done
 
+if (( ${#skipped[@]} > 0 )); then
+  printf 'SKIP (needs kvm): %s\n' "${skipped[@]}"
+fi
 if (( ${#failed[@]} > 0 )); then
   printf 'FAIL: %s\n' "${failed[@]}" >&2
   exit 1
 fi
-echo "PASS: ${#checks[@]} checks"
+echo "PASS: $(( ${#entries[@]} - ${#skipped[@]} )) checks"

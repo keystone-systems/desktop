@@ -49,4 +49,9 @@ jobs:
           test -S /nix/var/nix/daemon-socket/socket
           nix store info --store daemon
       - name: Build flake checks
+        # Ocean's shared Nix daemon has no `kvm` system feature, so NixOS VM
+        # tests (template-dotfiles-twin) cannot run there. Drop this once a
+        # kvm-capable builder is attached.
+        env:
+          CHECK_NIX_SKIP_KVM: "1"
         run: bash bin/check-nix

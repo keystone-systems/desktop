@@ -497,12 +497,23 @@ pkgs.runCommand "test-desktop-lock-recovery"
       ${pkgs.bash}/bin/bash "$suspend_script" "$@"
     }
 
-    wait_for_lid_lock() {
-      local lock_file="$XDG_RUNTIME_DIR/keystone-suspend-lid.lock"
-      local attempt
+    # The lid waiter queries LidClosed only after it holds the singleton
+    # lock, so a counted query proves the lock is held. Probing the lock with
+    # flock would race the waiter: taking it as the waiter starts makes the
+    # waiter exit as a duplicate. (/proc/locks does not list flock locks on
+    # every builder filesystem, so it cannot be used either.)
+    start_lid_waiter() {
+      printf '0\n' > "$lid_query_count"
+      ${pkgs.bash}/bin/bash "$suspend_script" --lid &
+      waiter_pid=$!
+    }
 
-      for attempt in {1..100}; do
-        if [[ -e "$lock_file" ]] && ! flock --nonblock "$lock_file" true; then
+    wait_for_lid_lock() {
+      local attempt count
+
+      for attempt in {1..1000}; do
+        count="$(cat "$lid_query_count")"
+        if [[ "$count" =~ ^[0-9]+$ ]] && (( count >= 1 )); then
           return 0
         fi
         sleep 0.01
@@ -521,8 +532,7 @@ pkgs.runCommand "test-desktop-lock-recovery"
     : > "$suspend_log"
     printf 'true\n' > "$docked_state"
     printf 'true\n' > "$lid_state"
-    ${pkgs.bash}/bin/bash "$suspend_script" --lid &
-    waiter_pid=$!
+    start_lid_waiter
     wait_for_lid_lock
     check "docked lid close must wait awake" test ! -s "$suspend_log"
     printf 'false\n' > "$docked_state"
@@ -535,8 +545,7 @@ pkgs.runCommand "test-desktop-lock-recovery"
     : > "$suspend_log"
     printf 'true\n' > "$docked_state"
     printf 'true\n' > "$lid_state"
-    ${pkgs.bash}/bin/bash "$suspend_script" --lid &
-    waiter_pid=$!
+    start_lid_waiter
     wait_for_lid_lock
     printf 'false\n' > "$lid_state"
     wait "$waiter_pid" || fail "opening lid while waiting failed"
@@ -565,8 +574,7 @@ pkgs.runCommand "test-desktop-lock-recovery"
     : > "$suspend_log"
     printf '0\n' > "$lid_query_count"
     printf 'true\n' > "$docked_state"
-    ${pkgs.bash}/bin/bash "$suspend_script" --lid &
-    waiter_pid=$!
+    start_lid_waiter
     wait_for_lid_lock
     ${pkgs.bash}/bin/bash "$suspend_script" --lid \
       || fail "duplicate lid event did not exit successfully"
