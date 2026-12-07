@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Build every flake check without stopping at the first failure, then report
+# all failures together. Same command locally and in CI.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_RUNTIME_DIR
+
+system=x86_64-linux
+mapfile -t checks < <(
+  nix eval --no-update-lock-file --raw ".#checks.$system" \
+    --apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
+)
+(( ${#checks[@]} > 0 ))
+
+failed=()
+for check in "${checks[@]}"; do
+  echo "::group::$check"
+  if ! nix build --no-link --no-update-lock-file -L ".#checks.$system.$check"; then
+    failed+=("$check")
+  fi
+  echo "::endgroup::"
+done
+
+if (( ${#failed[@]} > 0 )); then
+  printf 'FAIL: %s\n' "${failed[@]}" >&2
+  exit 1
+fi
+echo "PASS: ${#checks[@]} checks"

@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    # `edited` lets nix-checks start when a draft is marked ready: Forgejo
+    # drafts use a "WIP:" title prefix, and removing it is an edit.
+    types: [opened, reopened, synchronize, edited]
   workflow_dispatch:
 
 jobs:
@@ -18,3 +21,32 @@ jobs:
           persist-credentials: false
       - name: Check desktop scripts, templates and runtime fixtures
         run: time bash bin/check-native
+
+  # Builds every flake check (module, eval, contract and VM tests). This is
+  # the expensive job, so it skips draft PRs. runner-latest builds through the
+  # shared, sandboxed Nix daemon on Ocean, so outputs persist between runs and
+  # only changed derivations rebuild.
+  #
+  # TODO: to save more CI resources, consider gating this on a label (for
+  # example `ci:nix`) or on approval instead of on every ready PR. A
+  # description-only edit also reruns it; that is cheap with the shared store,
+  # but a label gate would avoid it.
+  nix-checks:
+    if: >-
+      github.event_name != 'pull_request' || (
+        github.event.pull_request.head.repo.full_name == github.repository
+        && !github.event.pull_request.draft
+      )
+    runs-on: runner-latest
+    timeout-minutes: 180
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          github-server-url: https://git.ncrmro.com
+          persist-credentials: false
+      - name: Check the shared Nix daemon
+        run: |
+          test -S /nix/var/nix/daemon-socket/socket
+          nix store info --store daemon
+      - name: Build flake checks
+        run: bash bin/check-nix
