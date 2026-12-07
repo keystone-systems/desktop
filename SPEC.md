@@ -352,6 +352,19 @@ capslock remap) is now template content — edit your dotfiles instead.
   remains an explicit host-policy decision.
 - The service MUST use the desktop flake's pinned package and Hyprland client
   so its graphical runtime and compositor IPC remain version-aligned.
+- On GNOME, the same option MUST configure gnome-remote-desktop to share the
+  primary user's session with the same port and credentials, so one client
+  profile works with either desktop. Username and password file are REQUIRED;
+  bindAddress and output MUST be null.
+- gnome-remote-desktop cannot bind a single address. This is the one
+  permitted exception to the Tailscale-only bind rule: a NixOS nftables filter
+  MUST drop the RDP port on every interface except `lo` and `tailscale0`, MUST
+  load before `user@.service`, and MUST NOT accept or open the port. GNOME
+  setup MUST refuse to enable RDP when that filter is not active, and the
+  daemon MUST require the setup unit. Port negotiation MUST be disabled so
+  the daemon cannot move to an unfiltered port.
+- GNOME setup MUST pass the password to `grdctl` on stdin, never in argv, and
+  MUST disable RDP again when the session stops.
 
 Desktop hooks run in systemd user services. They do not inherit the login
 shell environment. Nix MUST define the executable environment for these

@@ -1,7 +1,11 @@
 { lib }:
 with lib;
 {
-  enable = mkEnableOption "the Hyprland RDP server";
+  enable = mkEnableOption ''
+    the desktop RDP server: hypr-rdp on Hyprland, gnome-remote-desktop on
+    GNOME. Both share the primary session, listen on the same port and use the
+    same credentials, so one RDP client profile works with either desktop
+  '';
 
   bindAddress = mkOption {
     type = types.nullOr (types.strMatching ".+");
@@ -13,6 +17,9 @@ with lib;
       address to require an SSH tunnel. Binding a LAN, VPN, wildcard, or public
       address without credentials allows every client that can reach the port
       to control the unlocked desktop.
+
+      GNOME requires null: gnome-remote-desktop listens on every address, so
+      Keystone drops the port on every interface except lo and tailscale0.
     '';
   };
 
@@ -31,7 +38,7 @@ with lib;
       first active output that it did not create itself. Hyprland has no
       primary-output flag, so this ordered active output is Keystone's portable
       definition of the primary display. The service never creates a headless
-      output by default.
+      output by default. Hyprland only; GNOME shares its primary monitor.
     '';
   };
 
@@ -40,7 +47,7 @@ with lib;
     default = null;
     description = ''
       RDP username. Authentication is enabled only when both this option and
-      passwordFile are set.
+      passwordFile are set. GNOME requires both.
     '';
   };
 

@@ -95,6 +95,27 @@ let
     };
   };
   evalGnome = mkEval "gnome" { };
+  gnomeRemoteDesktop = {
+    services.tailscale.enable = true;
+    keystone.desktop.remoteDesktop = {
+      enable = true;
+      username = "alice";
+      passwordFile = "/run/secrets/rdp-password";
+    };
+  };
+  evalGnomeRemoteDesktop = mkEval "gnome" gnomeRemoteDesktop;
+  evalGnomeRemoteDesktopNftables = mkEval "gnome" (
+    gnomeRemoteDesktop // { networking.nftables.enable = true; }
+  );
+  evalGnomeRemoteDesktopBound = mkEval "gnome" (
+    lib.recursiveUpdate gnomeRemoteDesktop {
+      keystone.desktop.remoteDesktop.bindAddress = "100.64.0.3";
+    }
+  );
+  evalGnomeRemoteDesktopNoAuth = mkEval "gnome" {
+    services.tailscale.enable = true;
+    keystone.desktop.remoteDesktop.enable = true;
+  };
   evalNiri = mkEval "niri" { };
   canonicalHyprlandPackage = hyprland.packages.${system}.hyprland;
   canonicalHyprpaperPackage = hyprpaper.packages.${system}.hyprpaper;
@@ -585,6 +606,15 @@ let
     assertion: !assertion.assertion && lib.hasInfix "outside the Nix store" assertion.message
   ) homeRemoteDesktopStorePassword.config.assertions;
   remoteDesktopEmptyBindRejected = !homeRemoteDesktopEmptyBind.success;
+  failedAssertion =
+    eval: needle:
+    lib.any (
+      assertion: !assertion.assertion && lib.hasInfix needle assertion.message
+    ) eval.config.assertions;
+  gnomeRdpConfig = evalGnomeRemoteDesktop.config;
+  gnomeRdpUserUnit = gnomeRdpConfig.systemd.user.services.keystone-gnome-rdp;
+  gnomeRdpFilterUnit = gnomeRdpConfig.systemd.services.keystone-remote-desktop-filter;
+  gnomeRdpNftablesConfig = evalGnomeRemoteDesktopNftables.config;
   configuredDefaultServiceErrors = lib.filter (error: error != null) (
     lib.mapAttrsToList (
       name: unit:
@@ -1082,6 +1112,79 @@ in
         grep -Fq -- '--username alice' "$secureUnitExecStart"
         grep -Fq -- '--password-file /run/secrets/hypr-rdp-password' "$secureUnitExecStart"
         ${pkgs.python3}/bin/python3 ${./remote-desktop-startup.py} "$unitExecStart"
+        touch "$out"
+      '';
+
+  # GNOME cannot bind one address, so the contract is: credentials required,
+  # bindAddress rejected, the port dropped outside lo/tailscale0 by a filter
+  # that loads before any user session, no firewall port opened by Keystone,
+  # and setup that refuses to enable RDP without the filter.
+  gnome-remote-desktop-contract =
+    pkgs.runCommand "gnome-remote-desktop-contract"
+      {
+        nativeBuildInputs = [ pkgs.gnugrep ];
+        assertionsPass = lib.boolToString (
+          lib.all (assertion: assertion.assertion) gnomeRdpConfig.assertions
+        );
+        bindRejected = lib.boolToString (
+          failedAssertion evalGnomeRemoteDesktopBound "bindAddress must be null on GNOME"
+        );
+        authRequired = lib.boolToString (failedAssertion evalGnomeRemoteDesktopNoAuth "required on GNOME");
+        homeNotProjected = lib.boolToString (!(gnomeRdpConfig.home-manager.users ? testuser));
+        portNotOpened = lib.boolToString (
+          !(lib.elem 3389 gnomeRdpConfig.networking.firewall.allowedTCPPorts)
+          && lib.all (interface: !(lib.elem 3389 interface.allowedTCPPorts)) (
+            lib.attrValues gnomeRdpConfig.networking.firewall.interfaces
+          )
+        );
+        defaultOff = lib.boolToString (
+          !(evalGnome.config.systemd.user.services ? keystone-gnome-rdp)
+          && !(evalGnome.config.systemd.services ? keystone-remote-desktop-filter)
+        );
+        filterExecStart = gnomeRdpFilterUnit.serviceConfig.ExecStart;
+        filterWantedBy = lib.concatStringsSep " " gnomeRdpFilterUnit.wantedBy;
+        userManagerAfter = lib.concatStringsSep " " gnomeRdpConfig.systemd.services."user@".after;
+        nftablesUserManagerAfter =
+          lib.concatStringsSep " "
+            gnomeRdpNftablesConfig.systemd.services."user@".after;
+        nftablesTable = gnomeRdpNftablesConfig.networking.nftables.tables.keystone-remote-desktop.content;
+        nftablesNoSeparateUnit = lib.boolToString (
+          !(gnomeRdpNftablesConfig.systemd.services ? keystone-remote-desktop-filter)
+        );
+        unitCondition = gnomeRdpUserUnit.unitConfig.ConditionUser;
+        unitBefore = lib.concatStringsSep " " gnomeRdpUserUnit.before;
+        unitRequiredBy = lib.concatStringsSep " " gnomeRdpUserUnit.requiredBy;
+        unitWantedBy = lib.concatStringsSep " " gnomeRdpUserUnit.wantedBy;
+        unitExecStart = gnomeRdpUserUnit.serviceConfig.ExecStart;
+        unitExecStop = gnomeRdpUserUnit.serviceConfig.ExecStop;
+      }
+      ''
+        test "$assertionsPass" = true
+        test "$bindRejected" = true
+        test "$authRequired" = true
+        test "$homeNotProjected" = true
+        test "$portNotOpened" = true
+        test "$defaultOff" = true
+        test "$nftablesNoSeparateUnit" = true
+        test "$filterWantedBy" = sysinit.target
+        test "$unitCondition" = testuser
+        test "$unitBefore" = gnome-remote-desktop.service
+        test "$unitRequiredBy" = gnome-remote-desktop.service
+        test "$unitWantedBy" = gnome-session.target
+        case " $userManagerAfter " in *" keystone-remote-desktop-filter.service "*) ;; *) exit 1 ;; esac
+        case " $nftablesUserManagerAfter " in *" nftables.service "*) ;; *) exit 1 ;; esac
+
+        rule='tcp dport 3389 iifname != { "lo", "tailscale0" } drop'
+        grep -Fq -- "$rule" "''${filterExecStart##* }"
+        printf '%s' "$nftablesTable" | grep -Fq -- "$rule"
+
+        grep -Fq -- 'systemctl is-active --quiet keystone-remote-desktop-filter.service' "$unitExecStart"
+        grep -Fq -- 'grdctl rdp set-credentials alice < /run/secrets/rdp-password' "$unitExecStart"
+        grep -Fq -- 'grdctl rdp disable-port-negotiation' "$unitExecStart"
+        grep -Fq -- 'grdctl rdp set-port 3389' "$unitExecStart"
+        grep -Fq -- 'org.gnome.desktop.remote-desktop.rdp enable true' "$unitExecStart"
+        ! grep -Fq -- 'grdctl rdp enable' "$unitExecStart"
+        grep -Fq -- 'org.gnome.desktop.remote-desktop.rdp enable false' "$unitExecStop"
         touch "$out"
       '';
 

@@ -97,8 +97,9 @@ in
 
     # The NixOS policy is authoritative and belongs only to the primary
     # desktop user. sharedModules would broadcast the listener and credential
-    # path to every Home Manager user on a multi-user host.
-    home-manager.users = lib.mkIf cfg.remoteDesktop.enable {
+    # path to every Home Manager user on a multi-user host. Only Hyprland's
+    # server lives in Home Manager; GNOME's is configured in ./gnome.nix.
+    home-manager.users = lib.mkIf (cfg.remoteDesktop.enable && cfg.environment == "hyprland") {
       ${cfg.user}.keystone.desktop.remoteDesktop = cfg.remoteDesktop;
     };
 

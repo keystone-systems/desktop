@@ -129,6 +129,45 @@ user-owned `~/.config/hypr-rdp/config.toml`. Keystone's command-line wiring
 always owns the bind address, captured output, and authentication arguments so
 mutable configuration cannot silently override those security boundaries.
 
+### GNOME
+
+The same option enables `gnome-remote-desktop` when
+`keystone.desktop.environment = "gnome"`, sharing the primary user's logged-in
+session on the same port with the same credentials. One RDP client profile
+(for example Windows App on macOS pointed at `<host>.<tailnet>.ts.net:3389`)
+works with either desktop.
+
+```nix
+keystone.desktop = {
+  environment = "gnome";
+  remoteDesktop = {
+    enable = true;
+    username = "alice";
+    passwordFile = "/run/secrets/rdp-password";
+  };
+};
+```
+
+On GNOME, `username` and `passwordFile` are required, and `bindAddress` and
+`output` must stay null. gnome-remote-desktop cannot bind one address, so it
+listens on every address. Keystone compensates with an nftables filter that
+drops the RDP port on every interface except `lo` and `tailscale0`, loaded
+before any user session starts. On hosts whose NixOS firewall uses nftables,
+the filter is part of that ruleset; otherwise it is its own
+`keystone-remote-desktop-filter.service`. Keystone still does not open the
+port: allow it on `tailscale0` in host firewall policy, for example
+`networking.firewall.interfaces.tailscale0.allowedTCPPorts = [ 3389 ];`.
+
+At each login of the primary user, `keystone-gnome-rdp.service` refuses to
+continue unless the filter is active. It then creates a self-signed TLS
+certificate under `~/.local/share/gnome-remote-desktop/` if none exists, sets
+the port, turns port negotiation and view-only mode off, stores the
+credentials from `passwordFile` in the login keyring, and enables RDP for the
+session. The daemon requires this unit, so a failed setup keeps RDP off. RDP
+is disabled again when the session stops. The login keyring must be unlocked
+at login (password login through GDM does this); with auto-login, setup waits
+on the keyring.
+
 ## Activating your dotfiles
 
 Set this in the user's Home Manager configuration:

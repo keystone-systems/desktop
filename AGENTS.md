@@ -159,7 +159,10 @@ browser back/forward. `ctrl:nocaps` remaps Caps Lock to Control.
 
 ## Tailscale service ordering
 
-Tailnet listeners MUST bind only their configured Tailscale address. Prefer
+Tailnet listeners MUST bind only their configured Tailscale address. The one
+documented exception is GNOME's gnome-remote-desktop, which cannot bind a
+single address; it is confined by the nftables filter in
+`modules/nixos/gnome.nix` instead (see SPEC.md, Remote Desktop). Prefer
 native nonblocking support for binding before the interface is ready when the
 service supports it. Otherwise use normal systemd ordering: `After=` plus
 `Wants=tailscaled.service` starts after the daemon and stops before it.
