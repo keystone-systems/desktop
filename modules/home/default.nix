@@ -11,6 +11,7 @@ let
 in
 {
   imports = [
+    ./ai-apps.nix
     ./components
     ./hyprland.nix
     ./quattro.nix

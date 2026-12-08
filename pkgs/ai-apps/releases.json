@@ -1,0 +1,10 @@
+{
+  "chatgpt-linux": {
+    "version": "26.1201.41126",
+    "sha256": "d36ae731696996058332c2b03961c19e752e5c33015d425b8068c25f87695aa6"
+  },
+  "claude-desktop": {
+    "version": "18.35363.2",
+    "sha256": "524f1235f3d5b49bcd7351569def75c5744155d81db4f1c2d05c42e94f40ea40"
+  }
+}

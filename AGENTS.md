@@ -30,9 +30,18 @@ Formatting is nixfmt everywhere; shell scripts use `writeShellApplication`
 | --- | --- |
 | `modules/nixos/` | `default.nix` (option surface + DE dispatch), `common.nix` (DE-agnostic), `hyprland.nix` (full), `gnome.nix`/`niri.nix` (stubs) |
 | `modules/home/` | `default.nix` (HM option surface), `hyprland.nix` (session units), `components/`, `scripts/`, `theming/` (terminal contract extension) |
-| `pkgs/` | overlay: `pkgs.keystone-desktop.{write-polkit-theme,hyprpolkitagent,keystone-dpms-wake}` |
+| `pkgs/` | overlay: `pkgs.keystone-desktop.{write-polkit-theme,hyprpolkitagent,keystone-dpms-wake,ai-apps}` |
 | `templates/` | user-agnostic graphical Stow starter set; terminal files come from `ks.systems/terminal` |
 | `tests/` | eval/grep checks wired into `checks.x86_64-linux` |
+
+## AI desktop apps (`modules/home/ai-apps.nix`)
+
+`keystone.desktop.ai.{chatgpt,claude}` installs the vendor desktop apps and
+writes no app configuration. Each app follows the terminal's matching CLI
+toggle by default (`keystone.terminal.ai.codex` for ChatGPT,
+`keystone.terminal.ai.claudeCode` for Claude), only on x86_64-linux with
+unfree packages allowed. The terminal option tree MUST stay read-only here.
+Pins live in `pkgs/ai-apps/releases.json`.
 
 ## NixOS Level (`modules/nixos/`)
 

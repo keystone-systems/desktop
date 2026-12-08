@@ -10,6 +10,7 @@ let
   keystone-dpms-wake-src = ./keystone-dpms-wake.nix;
   keystone-lock-src = ./keystone-lock.nix;
   keystone-suspend-src = ./keystone-suspend.nix;
+  ai-apps-src = ./ai-apps;
 in
 final: prev: {
   keystone-desktop = {
@@ -23,6 +24,8 @@ final: prev: {
     keystone-lock = final.callPackage keystone-lock-src {
       hyprlandPkg = hyprland.packages.${final.stdenv.hostPlatform.system}.hyprland;
     };
+    # Vendor AI desktop apps (unfree, x86_64-linux). Built only on request.
+    ai-apps = final.callPackage ai-apps-src { };
     keystone-suspend = final.callPackage keystone-suspend-src {
       inherit (final.keystone-desktop) keystone-lock;
     };
