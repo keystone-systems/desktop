@@ -24,10 +24,9 @@ jobs:
           path: target
       - name: Fetch current release tooling
         env:
-          PACKAGE_TOKEN: ${{ secrets.AGENT_PACKAGE_TOKEN }}
           URL: https://git.ncrmro.com
         run: |
-          git -c http.extraHeader="Authorization: token $PACKAGE_TOKEN" clone --no-checkout "$URL/ncrmro/agents.git" agent-package
+          git clone --no-checkout "$URL/ncrmro/agents.git" agent-package
           git -C agent-package checkout --detach origin/main
       - name: Publish human-merged version and refresh proposal
         working-directory: target
