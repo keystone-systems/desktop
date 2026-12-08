@@ -99,6 +99,5 @@ jobs:
           automatic-merge: 'true'
           implementation-token: ${{ secrets.AGENT_IMPLEMENTATION_TOKEN || secrets.NCRMRO_AGENT_IMPLEMENTATION_TOKEN }}
           review-token: ${{ github.event_name == 'workflow_dispatch' && github.actor == 'ncrmro' && github.event.inputs.reviewer_account == 'vega' && secrets.AGENT_IMPLEMENTATION_TOKEN || secrets.AGENT_REVIEW_TOKEN || secrets.NCRMRO_AGENT_REVIEW_TOKEN }}
-          spark-api-key: ${{ secrets.SPARK_OCEAN_API_KEY || secrets.NCRMRO_AGENT_SPARK_API_KEY }}
           model: ${{ github.event.inputs.model || 'GLM-5.3-Flash-EXL3' }}
           thinking: ${{ github.event.inputs.thinking || 'low' }}
