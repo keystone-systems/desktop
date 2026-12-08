@@ -29,7 +29,6 @@ jobs:
           git clone --no-checkout "$URL/ncrmro/agents.git" agent-package
           git -C agent-package checkout --detach origin/main
       - name: Publish human-merged version and refresh proposal
-        working-directory: target
         env:
           FORGEJO_URL: https://git.ncrmro.com
           REPO: ${{ github.repository }}
@@ -39,4 +38,7 @@ jobs:
           RUN_URL: https://git.ncrmro.com/${{ github.repository }}/actions/runs/${{ github.run_number }}
           RELEASE_HUMANS: 'ncrmro'
         run: |
+          # working-directory fails on runner-latest (mkdir: Permission denied),
+          # so enter the checkout here.
+          cd "$GITHUB_WORKSPACE/target"
           nix shell github:NixOS/nixpkgs/0968519e14f7aa7d3e9b389682bd74d2b51c8ce8#git-cliff github:NixOS/nixpkgs/0968519e14f7aa7d3e9b389682bd74d2b51c8ce8#nodejs_22 --command node ../agent-package/scripts/release.mjs
