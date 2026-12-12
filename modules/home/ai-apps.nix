@@ -21,7 +21,8 @@ with lib;
 let
   cfg = config.keystone.desktop;
   terminalAi = config.keystone.terminal.ai;
-  installable = pkgs.stdenv.hostPlatform.system == "x86_64-linux" && (pkgs.config.allowUnfree or false);
+  installable =
+    pkgs.stdenv.hostPlatform.system == "x86_64-linux" && (pkgs.config.allowUnfree or false);
   follows = cli: installable && terminalAi.enable && (terminalAi.${cli}.enable or true);
   mkApp = name: attr: cli: {
     enable = mkOption {

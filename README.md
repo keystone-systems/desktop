@@ -300,8 +300,27 @@ piecemeal is not recommended.
 
 ```sh
 nix develop        # nixfmt, nil, shellcheck, jq
-nix flake check    # template lint/contract checks + headless module evals
+nix flake check    # fast tier: formatting, template lint, cheap contract and module evals
 nix fmt            # nixfmt
+```
+
+`nix flake check` builds no Hyprland, Quickshell, hypr-rdp or VM. The slower
+tests are separate flake outputs that CI does not run. Run them by name before
+changing what they cover:
+
+```sh
+nix build -L .#buildTests.home-standalone        # needs long builds when the store is cold
+nix build -L .#vmTests.template-dotfiles-twin    # NixOS VM test, needs KVM
+nix build -L .#buildTests.all                    # every build test
+nix eval .#buildTests --apply builtins.attrNames # list them
+```
+
+The two name lists in `flake.nix` (`buildTestNames`, `vmTestNames`) decide
+which tier a test in `tests/default.nix` belongs to. CI also runs shellcheck
+over every tracked `*.sh` file:
+
+```sh
+git ls-files -z -- '*.sh' | xargs -0 shellcheck --shell=bash
 ```
 
 See `AGENTS.md` for editing conventions (in particular: never probe live

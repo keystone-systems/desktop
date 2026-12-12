@@ -103,6 +103,33 @@
         entry: entry.path
       ) terminal.lib.dotfiles.manifest) (map (entry: entry.path) desktopManifest);
       manifestOverlapMessage = "terminal and desktop dotfile templates overlap: ${nixpkgs.lib.concatStringsSep ", " manifestOverlap}";
+
+      tests = import ./tests {
+        inherit
+          self
+          nixpkgs
+          home-manager
+          hyprland
+          hyprpaper
+          omarchy
+          terminal
+          ;
+        inherit system;
+      };
+      # Tests that compile Hyprland, Quickshell, hypr-rdp or the terminal AI
+      # tools when the store is cold. Too slow for `nix flake check`.
+      buildTestNames = [
+        "desktop-hyprland-lua"
+        "desktop-main-menu-entries"
+        "dpms-dispatch-contract"
+        "home-standalone"
+        "quattro-readonly-command-properties"
+        "quattro-runtime-contract"
+        "remote-desktop-contract"
+        "template-binaries"
+      ];
+      # NixOS VM tests, which need KVM.
+      vmTestNames = [ "template-dotfiles-twin" ];
     in
     {
       nixosModules = {
@@ -234,18 +261,30 @@
           terminal.lib.dotfiles.manifest ++ desktopManifest;
       };
 
-      checks.${system} = import ./tests {
-        inherit
-          self
-          nixpkgs
-          home-manager
-          hyprland
-          hyprpaper
-          omarchy
-          terminal
-          ;
-        inherit system;
+      # `nix flake check` is the fast lint tier: it builds only these.
+      checks.${system} = removeAttrs tests (buildTestNames ++ vmTestNames) // {
+        # Also rejects any tracked .nix file that does not parse.
+        formatting = pkgs.runCommand "formatting" { nativeBuildInputs = [ self.formatter.${system} ]; } ''
+          find ${self} -name '*.nix' -exec nixfmt --check {} +
+          touch $out
+        '';
       };
+
+      # Tests `nix flake check` never builds; run one by name, for example
+      # `nix build .#buildTests.home-standalone`, or a whole tier with `.all`.
+      legacyPackages.${system} =
+        let
+          tier =
+            name: names:
+            let
+              selected = nixpkgs.lib.getAttrs names tests;
+            in
+            selected // { all = pkgs.linkFarm name selected; };
+        in
+        {
+          buildTests = tier "build-tests" buildTestNames;
+          vmTests = tier "vm-tests" vmTestNames;
+        };
 
       formatter.${system} = pkgs.nixfmt;
 

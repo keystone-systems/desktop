@@ -32,7 +32,7 @@ Formatting is nixfmt everywhere; shell scripts use `writeShellApplication`
 | `modules/home/` | `default.nix` (HM option surface), `hyprland.nix` (session units), `components/`, `scripts/`, `theming/` (terminal contract extension) |
 | `pkgs/` | overlay: `pkgs.keystone-desktop.{write-polkit-theme,hyprpolkitagent,keystone-dpms-wake,ai-apps}` |
 | `templates/` | user-agnostic graphical Stow starter set; terminal files come from `ks.systems/terminal` |
-| `tests/` | eval/grep checks wired into `checks.x86_64-linux` |
+| `tests/` | eval/grep checks; `flake.nix` puts the fast ones in `checks.x86_64-linux` and the rest in `buildTests`/`vmTests` (see README, Development) |
 
 ## AI desktop apps (`modules/home/ai-apps.nix`)
 
@@ -62,7 +62,7 @@ NetworkManager, power profiles, flatpak, Nerd Fonts (JetBrains Mono, Caskaydia
 Mono), polkit, OOM protection (Docker/Podman get `OOMScoreAdjust = 1000`), OBS
 Studio with PipeWire audio capture, and **every binary the templates invoke by
 bare name** (wofi, mako, hypr* tools, grim/slurp/satty, clipse, brightnessctl,
-playerctl, keystone-dpms-wake, …). The `template-binaries` check enforces that
+playerctl, keystone-dpms-wake, …). The `template-binaries` build test (run by hand, not in CI) enforces that
 union — stowed configs run outside any HM wrapper PATH.
 
 **Quattro runtime invariant**: `environment.systemPackages` exposes only the
@@ -127,7 +127,7 @@ Session wiring only — units, scripts, menus, theming activation. Components:
 Keystone-coupled packages are nullable:
 `keystone.desktop.integration.{ksPackage,agenixPackage}` default to
 `pkgs.keystone.* or null`; menus needing a null package are omitted (same
-env-var gating as photos/agents). The `home-standalone` check evals the HM
+env-var gating as photos/agents). The `home-standalone` build test (run by hand, not in CI) evals the HM
 tree against vanilla nixpkgs to keep this decoupling honest.
 
 **Arg-name rule**: flake inputs reach modules via `_module.args.desktopInputs`

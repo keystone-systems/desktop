@@ -205,7 +205,7 @@ dispatch() {
       local ghostty_cmd username delete_cmd
       ghostty_cmd="$(keystone_cmd ghostty)"
       username="$(id -un)"
-      printf -v delete_cmd 'printf "%s\n\n" %q; exec fprintd-delete -- %q' \
+      printf -v delete_cmd 'printf "%%s\\n\\n" %q; exec fprintd-delete -- %q' \
         "Deleting enrolled fingerprints for ${username}..." "$username"
       detach "$ghostty_cmd" -e bash -lc "$delete_cmd"
       ;;

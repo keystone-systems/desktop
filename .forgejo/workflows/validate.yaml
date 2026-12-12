@@ -1,0 +1,36 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Each job skips pull requests from forks: runner-latest shares one Nix daemon.
+jobs:
+  # The fast tier only: evaluation, formatting and cheap contract checks.
+  # Tests that need long builds or KVM are not flake checks; see the README.
+  flake-check:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: runner-latest
+    timeout-minutes: 30
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          github-server-url: https://git.ncrmro.com
+          persist-credentials: false
+      - name: Run flake checks
+        run: nix flake check --no-update-lock-file --keep-going -L
+
+  shellcheck:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: runner-latest
+    timeout-minutes: 5
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          github-server-url: https://git.ncrmro.com
+          persist-credentials: false
+      - name: Lint shell scripts
+        # --shell=bash: the timezone scripts are script bodies with no shebang.
+        run: git ls-files -z -- '*.sh' | xargs -0 nix shell --inputs-from . nixpkgs#shellcheck --command shellcheck --shell=bash

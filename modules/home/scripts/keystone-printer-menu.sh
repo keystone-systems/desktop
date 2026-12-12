@@ -113,6 +113,7 @@ uri_display_name() {
   local encoded
   encoded=$(printf '%s' "$uri" | sed 's|dnssd://||; s|\._.*/.*||; s|\._.*||')
   if command -v python3 >/dev/null 2>&1; then
+    # shellcheck disable=SC1003 # the substitution escapes quotes for Python
     python3 -c "from urllib.parse import unquote; print(unquote('${encoded//\'/\\'\\'}'))" 2>/dev/null || printf '%s' "$encoded"
   else
     # Fallback: decode only %20 → space

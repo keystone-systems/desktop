@@ -54,6 +54,7 @@ set_default_agent() {
   target_dir="${agent_file%/*}"
   mkdir -p -- "$target_dir"
   temporary="$(mktemp "$target_dir/.agent.XXXXXX")"
+  # shellcheck disable=SC2064 # expand now: $temporary is a local
   trap "rm -f -- $(printf '%q' "$temporary")" EXIT
   chmod 0600 "$temporary"
   printf '%s\n' "$agent" > "$temporary"
