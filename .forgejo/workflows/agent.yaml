@@ -15,10 +15,9 @@ on:
 
 jobs:
   agent:
-    if: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
     # Naming the runner here keeps the shared job inside this one, so the Forgejo ID
     # token enabled below is the one it presents to the AI gateway.
-    runs-on: agents-latest-spark
+    runs-on: ${{ vars.AGENT_RUNNER || 'ubuntu-slim-spark' }}
     enable-openid-connect: true
     uses: ncrmro/agents/.forgejo/workflows/agent.yaml@main
     secrets: inherit
