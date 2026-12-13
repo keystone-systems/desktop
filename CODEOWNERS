@@ -1,3 +1,0 @@
-.* @ncrmro-agent-reviewer
-^(CODEOWNERS|\.forgejo/.*|\.github/.*|AGENTS\.md|\.agents/.*)$ @ncrmro
-^(\.release/.*|cliff\.toml)$ @ncrmro

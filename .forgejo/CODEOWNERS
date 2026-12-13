@@ -1,0 +1,5 @@
+.* @ks.systems/engineering
+^docs/demos/.* @ks.systems/product
+.*\.(png|jpg|jpeg|webp|gif|mp4|webm)$ @ks.systems/product
+^(CODEOWNERS|\.forgejo/.*|\.github/.*|AGENTS\.md|\.agents/.*)$ @ncrmro
+^(\.release/.*|cliff\.toml)$ @ncrmro
