@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Share a group only for successive validations of the same PR.
+concurrency:
+  group: validate-${{ forgejo.event_name }}-${{ forgejo.event.pull_request.number || forgejo.run_id }}
+  cancel-in-progress: ${{ forgejo.event_name == 'pull_request' }}
+
 # Each job skips pull requests from forks: runner-latest shares one Nix daemon.
 jobs:
   # The fast tier only: evaluation, formatting and cheap contract checks.
