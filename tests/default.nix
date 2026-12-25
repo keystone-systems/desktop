@@ -64,6 +64,12 @@ let
   evalHyprlandLibcameraDisabled = mkEval "hyprland" {
     keystone.desktop.camera.libcamera.enable = false;
   };
+  evalHyprlandAudioRealtimeDisabled = mkEval "hyprland" {
+    keystone.desktop.audio.realtime = false;
+  };
+  evalHyprlandWineNtsyncEnabled = mkEval "hyprland" {
+    keystone.desktop.wine.ntsync.enable = true;
+  };
   evalHyprlandRemoteDesktop = mkEval "hyprland" {
     services.tailscale.enable = true;
     users.users.otheruser.isNormalUser = true;
@@ -155,6 +161,17 @@ let
       niri = evalNiri;
     }
   );
+  audioRealtimeOptOutWorks =
+    !(lib.elem "testuser" evalHyprlandAudioRealtimeDisabled.config.users.groups.pipewire.members)
+    && evalHyprlandAudioRealtimeDisabled.config.services.pipewire.jack.enable;
+  wineNtsyncDefaultDisabled =
+    !evalHyprland.config.keystone.desktop.wine.ntsync.enable
+    && !(lib.elem "ntsync" evalHyprland.config.boot.kernelModules)
+    && !(lib.hasInfix ''KERNEL=="ntsync"'' evalHyprland.config.services.udev.extraRules);
+  wineNtsyncEnabledWorks =
+    evalHyprlandWineNtsyncEnabled.config.keystone.desktop.wine.ntsync.enable
+    && lib.elem "ntsync" evalHyprlandWineNtsyncEnabled.config.boot.kernelModules
+    && lib.hasInfix ''KERNEL=="ntsync", MODE="0666"'' evalHyprlandWineNtsyncEnabled.config.services.udev.extraRules;
   libcameraDefaultEnabled = evalHyprland.config.keystone.desktop.camera.libcamera.enable;
   libcameraDefaultOverrideAbsent =
     !(builtins.hasAttr "51-keystone-disable-libcamera" evalHyprland.config.services.pipewire.wireplumber.extraConfig);
@@ -2232,6 +2249,9 @@ in
         greetd = lib.boolToString evalHyprland.config.services.greetd.enable;
         gdm = lib.boolToString evalHyprland.config.services.displayManager.gdm.enable;
         pipewireRealtimeDisabled = lib.concatStringsSep " " pipewireRealtimeDisabledEnvironments;
+        audioRealtimeOptOut = lib.boolToString audioRealtimeOptOutWorks;
+        wineNtsyncDefaultOff = lib.boolToString wineNtsyncDefaultDisabled;
+        wineNtsyncOptIn = lib.boolToString wineNtsyncEnabledWorks;
         canonicalHyprland = lib.boolToString usesCanonicalHyprlandPackage;
         canonicalHyprpaperSystem = lib.boolToString usesCanonicalHyprpaperSystemPackage;
         canonicalHyprpaperHome = lib.boolToString usesCanonicalHyprpaperHomePackage;
@@ -2247,6 +2267,16 @@ in
 
         if [ -n "$pipewireRealtimeDisabled" ]; then
           echo "FAIL(eval-hyprland): effective PipeWire realtime privileges are missing in: $pipewireRealtimeDisabled" >&2
+          exit 1
+        fi
+
+        if [ "$audioRealtimeOptOut" != true ]; then
+          echo "FAIL(eval-hyprland): keystone.desktop.audio.realtime = false did not opt out of pipewire group membership while keeping JACK enabled" >&2
+          exit 1
+        fi
+
+        if [ "$wineNtsyncDefaultOff" != true ] || [ "$wineNtsyncOptIn" != true ]; then
+          echo "FAIL(eval-hyprland): keystone.desktop.wine.ntsync.enable contract failed (defaultOff=$wineNtsyncDefaultOff optIn=$wineNtsyncOptIn)" >&2
           exit 1
         fi
 

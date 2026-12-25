@@ -56,6 +56,22 @@ in
       '';
     };
 
+    audio.realtime = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Grant the primary desktop user membership in the pipewire group so
+        JACK and low-latency audio clients receive realtime scheduling
+        priority, negative nice levels, and increased memlock limits.
+      '';
+    };
+
+    wine.ntsync.enable = mkEnableOption ''
+      Linux kernel NTSync synchronization primitive (/dev/ntsync) for Wine and
+      Proton. Loads the ntsync kernel module and ensures /dev/ntsync is
+      accessible to unprivileged users
+    '';
+
     obs = {
       enable = mkOption {
         type = types.bool;

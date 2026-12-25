@@ -72,10 +72,20 @@ in
       };
     };
     # NixOS grants direct realtime priority, negative nice levels, and the
-    # larger memlock allowance needed by JACK clients through this group.
-    # RTKit remains enabled for ordinary clients, but cannot safely mediate
-    # every foreign callback-thread implementation (notably WineASIO).
-    users.users.${cfg.user}.extraGroups = [ "pipewire" ];
+    # larger memlock allowance needed by JACK and low-latency audio clients
+    # through this group. RTKit remains enabled for ordinary clients, while
+    # group-based PAM limits cover clients whose realtime callback threads
+    # cannot rely solely on RTKit mediation.
+    users.users.${cfg.user}.extraGroups = optional cfg.audio.realtime "pipewire";
+
+    # Wine/Proton NTSync synchronization primitive (Linux 6.14+).
+    # Loads the ntsync kernel module and ensures /dev/ntsync is accessible to
+    # unprivileged users across kernels/udev versions where the miscdevice
+    # defaults to 0600.
+    boot.kernelModules = optional cfg.wine.ntsync.enable "ntsync";
+    services.udev.extraRules = mkIf cfg.wine.ntsync.enable ''
+      KERNEL=="ntsync", MODE="0666"
+    '';
 
     # Bluetooth
     hardware.bluetooth.enable = mkDefault true;
