@@ -8,7 +8,7 @@
 with lib;
 let
   cfg = config.keystone.desktop;
-  hyprlandPkg = desktopInputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+  hyprlandPkg = pkgs.hyprland;
 
   # nixpkgs satty is 0.21.1, past the 0.19.0 that introduced the plural
   # --actions-on-enter this script uses, so no source override is needed.

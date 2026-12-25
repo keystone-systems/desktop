@@ -67,13 +67,13 @@ in
     {
       home.packages = [
         pkgs.wofi
-        config.programs.walker.package
+        pkgs.walker
+        pkgs.elephant
       ];
 
       # Runtime integration only: Walker's editable configuration is supplied
       # by the selected Stow package, while Keystone keeps the launcher backend
       # and long-running application service available.
-      programs.elephant.enable = true;
       systemd.user.services.walker = {
         Unit = {
           Description = "Walker - Application Runner";
@@ -87,7 +87,7 @@ in
           PartOf = [ "graphical-session.target" ];
         };
         Service = {
-          ExecStart = "${lib.getExe config.programs.walker.package} --gapplication-service";
+          ExecStart = "${lib.getExe pkgs.walker} --gapplication-service";
           Restart = "on-failure";
         };
         Install.WantedBy = [ "graphical-session.target" ];
@@ -95,9 +95,14 @@ in
 
       systemd.user.services.elephant = {
         Unit = {
+          Description = "Elephant - Walker Data Provider";
           After = [ "graphical-session.target" ];
           PartOf = [ "graphical-session.target" ];
           Requisite = [ "graphical-session.target" ];
+        };
+        Service = {
+          ExecStart = lib.getExe pkgs.elephant;
+          Restart = "on-failure";
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };
@@ -116,20 +121,6 @@ in
           insensitive = true;
         };
       };
-
-      # Walker launcher using the official home-manager module
-      # Walker's editable configuration is owned by the Stow template at
-      # templates/walker/.config/walker/config.toml, so the upstream Walker
-      # home-manager module stays disabled. Its whole `config` section sits
-      # under `mkIf cfg.enable`, which means every option set here rendered
-      # nothing: ~200 lines of placeholders and keybinds that never reached
-      # disk. Enabling it would also emit xdg.configFile."walker/config.toml"
-      # and collide with the Stow package (see the home-stow-collision check).
-      #
-      # `config.programs.walker.package`, used above for home.packages and the
-      # walker.service ExecStart, is an option default and resolves regardless
-      # of `enable`.
-      programs.walker.enable = false;
     }
   ]);
 }

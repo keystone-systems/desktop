@@ -1,7 +1,7 @@
 # Overlay that provides keystone-desktop packages.
 # Receives flake inputs as arguments so that paths and flake references resolve
 # correctly when a consumer flake applies the overlay.
-{ hyprland }:
+{ hypr-rdp }:
 let
   # Paths must be captured in `let` BEFORE the overlay function, otherwise they
   # get evaluated in the wrong context when the overlay is applied by a consumer flake
@@ -16,13 +16,14 @@ final: prev: {
   keystone-desktop = {
     write-polkit-theme = final.callPackage write-polkit-theme-src { };
     hyprpolkitagent = final.callPackage hyprpolkitagent-src { };
-    # hyprctl comes from this flake's hyprland input so IPC always matches
-    # the compositor this flake pins.
+    hypr-rdp = hypr-rdp.packages.${final.stdenv.hostPlatform.system}.hypr-rdp.overrideAttrs (old: {
+      buildInputs = (old.buildInputs or [ ]) ++ [ final.zstd ];
+    });
     keystone-dpms-wake = final.callPackage keystone-dpms-wake-src {
-      hyprlandPkg = hyprland.packages.${final.stdenv.hostPlatform.system}.hyprland;
+      hyprlandPkg = final.hyprland;
     };
     keystone-lock = final.callPackage keystone-lock-src {
-      hyprlandPkg = hyprland.packages.${final.stdenv.hostPlatform.system}.hyprland;
+      hyprlandPkg = final.hyprland;
     };
     # Vendor AI desktop apps (unfree, x86_64-linux). Built only on request.
     ai-apps = final.callPackage ai-apps-src { };

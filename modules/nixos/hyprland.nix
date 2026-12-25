@@ -10,7 +10,6 @@
 with lib;
 let
   cfg = config.keystone.desktop;
-  quattro = import ../../lib/quattro-runtime.nix { inherit pkgs desktopInputs; };
   # CRITICAL: XDG_SESSION_CLASS=user must be in the command environment so pam_systemd.so
   # sees it before registering the logind session. The PAM class= argument alone is not
   # sufficient — pam_systemd gives XDG_SESSION_CLASS env var highest precedence.
@@ -26,12 +25,12 @@ let
 in
 {
   config = mkIf (cfg.enable && cfg.environment == "hyprland") {
-    # Hyprland with UWSM (using official flake for latest features)
+    # Hyprland with UWSM (using stock nixpkgs package)
     programs.hyprland = {
       enable = mkDefault true;
       withUWSM = mkDefault true;
-      package = mkDefault desktopInputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
-      portalPackage = mkDefault pkgs.xdg-desktop-portal-hyprland; # Use stable nixpkgs version to fix Qt version mismatch
+      package = mkDefault pkgs.hyprland;
+      portalPackage = mkDefault pkgs.xdg-desktop-portal-hyprland;
     };
 
     # hyprlock's binary is installed below, but the PAM stack is system state
@@ -175,39 +174,8 @@ in
         };
       };
 
-    # The complete OS-level Hyprland tool set. Runtime config comes from the
-    # user's stowed dotfiles (seeded from templates/), which invoke these by
-    # bare name — every binary a template references must be present here
-    # (enforced by the template-binaries check).
-    environment.systemPackages = [
-      quattro.publicRuntime
-    ]
-    ++ (with pkgs; [
-      hyprlock
-      hypridle
-      hyprsunset
-      hyprpicker
-      # Match the HM hyprpaper unit's ExecStart package so the daemon and any
-      # hyprpaper CLI invocations agree on IPC.
-      desktopInputs.hyprpaper.packages.${stdenv.hostPlatform.system}.hyprpaper
-      keystone-desktop.hyprpolkitagent
-      keystone-desktop.keystone-dpms-wake
-      keystone-desktop.keystone-lock
-      keystone-desktop.keystone-suspend
-      wofi
-      mako
-      swayosd
-      libnotify
-      wl-clipboard
-      wl-clip-persist
-      clipse
-      grim
-      slurp
-      satty
-      wayfreeze
-      brightnessctl
-      playerctl
-    ]);
+    # User-level Hyprland and Omarchy/Quattro tools are installed in Home Manager
+    # (modules/home/hyprland.nix, modules/home/quattro.nix, components/*).
     # xdg-desktop-portal-hyprland stays wired via programs.hyprland.portalPackage.
   };
 }

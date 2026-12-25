@@ -19,8 +19,7 @@ let
       path = "${desktopInputs.omarchy}/themes/${name}";
     }) omarchyThemeNames
   );
-  writePolkitThemePackage =
-    desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.write-polkit-theme;
+  writePolkitThemePackage = pkgs.keystone-desktop.write-polkit-theme;
   writePolkitTheme = "${writePolkitThemePackage}/bin/keystone-write-polkit-theme";
   quattro = import ../../../lib/quattro-runtime.nix { inherit pkgs desktopInputs; };
   renderer = pkgs.writeShellApplication {
@@ -110,9 +109,7 @@ let
       systemctl --user restart mako.service walker.service hyprpolkitagent.service 2>/dev/null || true
       omarchy-shell -q shell reloadConfig 2>/dev/null || true
       pkill -SIGUSR2 ghostty 2>/dev/null || true
-      "${
-        desktopInputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland
-      }/bin/hyprctl" reload 2>/dev/null || true
+      "${pkgs.hyprland}/bin/hyprctl" reload 2>/dev/null || true
       notify-send "Theme Changed" "Switched to $theme_name theme" -t 3000 2>/dev/null || true
     '';
   };

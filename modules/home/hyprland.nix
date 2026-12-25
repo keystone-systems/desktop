@@ -8,14 +8,12 @@
 with lib;
 let
   cfg = config.keystone.desktop;
-  hyprpaperPkg = desktopInputs.hyprpaper.packages.${pkgs.stdenv.hostPlatform.system}.hyprpaper;
-  keystoneLockPkg =
-    desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.keystone-lock;
-  keystoneDpmsWakePkg =
-    desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.keystone-dpms-wake;
-  hyprlandPkg = desktopInputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
-  hyprpolkitagentPkg =
-    desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.hyprpolkitagent;
+  hyprpaperPkg = pkgs.hyprpaper;
+  keystoneLockPkg = pkgs.keystone-desktop.keystone-lock;
+  keystoneDpmsWakePkg = pkgs.keystone-desktop.keystone-dpms-wake;
+  keystoneSuspendPkg = pkgs.keystone-desktop.keystone-suspend;
+  hyprlandPkg = pkgs.hyprland;
+  hyprpolkitagentPkg = pkgs.keystone-desktop.hyprpolkitagent;
   powerLog = pkgs.writeTextFile {
     name = "keystone-hyprland-power-log";
     executable = true;
@@ -25,7 +23,7 @@ let
       ${builtins.readFile ./scripts/keystone-hyprland-power-log.py}
     '';
   };
-  hyprRdpPkg = desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.hypr-rdp;
+  hyprRdpPkg = pkgs.keystone-desktop.hypr-rdp;
   remoteDesktopCommand = pkgs.writeShellApplication {
     name = "keystone-hypr-rdp";
     text = ''
@@ -117,7 +115,28 @@ in
   # stowed dotfiles (seed with `nix run .#seed-dotfiles`). Nix owns the
   # binaries (OS-level) and these hand-written user units.
   config = mkIf (cfg.enable && cfg.environment == "hyprland") {
-    home.packages = [ keystoneLockPkg ] ++ lib.optional cfg.remoteDesktop.enable hyprRdpPkg;
+    home.packages =
+      (with pkgs; [
+        hyprlock
+        hypridle
+        hyprsunset
+        hyprpicker
+        hyprpaperPkg
+        hyprpolkitagentPkg
+        keystoneDpmsWakePkg
+        keystoneLockPkg
+        keystoneSuspendPkg
+        mako
+        swayosd
+        libnotify
+        grim
+        slurp
+        satty
+        wayfreeze
+        brightnessctl
+        playerctl
+      ])
+      ++ lib.optional cfg.remoteDesktop.enable hyprRdpPkg;
 
     # Generic session invariants are immutable runtime wiring. UWSM inherits
     # profile PATH and XDG_DATA_DIRS from the user manager; reconstructing

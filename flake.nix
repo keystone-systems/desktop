@@ -13,33 +13,14 @@
     terminal = {
       url = "github:keystone-systems/terminal/52e88f381131d357c5c4c715ecdf81cee143b541";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    # This flake is the single owner of the compositor source. Consumers follow
-    # this Desktop instance instead of declaring or overriding Hyprland.
-    hyprland.url = "github:hyprwm/Hyprland";
-    hyprpaper = {
-      url = "github:hyprwm/hyprpaper";
-      inputs.nixpkgs.follows = "hyprland/nixpkgs";
-      inputs.systems.follows = "hyprland/systems";
-      inputs.aquamarine.follows = "hyprland/aquamarine";
-      inputs.hyprgraphics.follows = "hyprland/hyprgraphics";
-      inputs.hyprlang.follows = "hyprland/hyprlang";
-      inputs.hyprtoolkit.follows = "hyprland/hyprland-guiutils/hyprtoolkit";
-      inputs.hyprutils.follows = "hyprland/hyprutils";
-      inputs.hyprwayland-scanner.follows = "hyprland/hyprwayland-scanner";
-      inputs.hyprwire.follows = "hyprland/hyprwire";
+      inputs.nixpkgs-x86-darwin.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
     };
 
     hypr-rdp = {
       url = "github:MuNeNICK/hypr-rdp";
       # Keep libva and the rest of the graphical runtime aligned with the
       # desktop package set instead of mixing libraries from two nixpkgs pins.
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    walker = {
-      url = "github:abenz1267/walker";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -51,10 +32,6 @@
       url = "github:basecamp/omarchy/quattro";
       flake = false;
     };
-    quickshell = {
-      url = "git+https://git.outfoxxed.me/quickshell/quickshell";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs =
@@ -63,13 +40,9 @@
       nixpkgs,
       home-manager,
       terminal,
-      hyprland,
-      hyprpaper,
       hypr-rdp,
-      walker,
       nix-flatpak,
       omarchy,
-      quickshell,
       ...
     }:
     let
@@ -82,11 +55,8 @@
       # trap when both module trees are active in one HM evaluation).
       desktopInputs = {
         inherit
-          hyprland
-          hyprpaper
           hypr-rdp
           omarchy
-          quickshell
           ;
         terminalThemeCatalog = terminal.lib.templatesPath + "/themes/.config/themes";
         terminalThemeNames = terminal.lib.themeNames;
@@ -109,8 +79,6 @@
           self
           nixpkgs
           home-manager
-          hyprland
-          hyprpaper
           omarchy
           terminal
           ;
@@ -160,12 +128,8 @@
       };
 
       homeModules.default = {
-        # This flake's homeModules.default is the SOLE importer of walker's HM
-        # module — a second import anywhere downstream reproduces the
-        # `programs.walker.elephant` "already declared" eval error.
         imports = [
           terminal.homeModules.default
-          walker.homeManagerModules.default
           ./modules/home/default.nix
         ];
         _module.args.desktopInputs = desktopInputs;
@@ -173,7 +137,7 @@
 
       overlays.default = nixpkgs.lib.composeManyExtensions [
         terminal.overlays.default
-        (import ./pkgs { inherit hyprland; })
+        (import ./pkgs { inherit hypr-rdp; })
       ];
 
       packages.${system} = {
@@ -183,11 +147,8 @@
           keystone-suspend
           write-polkit-theme
           hyprpolkitagent
+          hypr-rdp
           ;
-
-        hypr-rdp = hypr-rdp.packages.${system}.hypr-rdp.overrideAttrs (old: {
-          buildInputs = (old.buildInputs or [ ]) ++ [ pkgs.zstd ];
-        });
 
         # The composed terminal + desktop tree as one starter set. The two
         # manifests MUST NOT contain the same file path.
@@ -268,6 +229,28 @@
           find ${self} -name '*.nix' -exec nixfmt --check {} +
           touch $out
         '';
+        flake-lock-hygiene =
+          let
+            lock = builtins.fromJSON (builtins.readFile ./flake.lock);
+            nodes = builtins.attrValues lock.nodes;
+            countRepo =
+              repo: builtins.length (builtins.filter (n: (n.original.repo or n.locked.repo or "") == repo) nodes);
+            nixpkgsCount = countRepo "nixpkgs";
+            hmCount = countRepo "home-manager";
+            craneCount = countRepo "crane";
+          in
+          assert nixpkgs.lib.assertMsg (
+            nixpkgsCount == 1
+          ) "flake.lock must contain exactly 1 nixpkgs node (found ${toString nixpkgsCount})";
+          assert nixpkgs.lib.assertMsg (
+            hmCount <= 1
+          ) "flake.lock must contain at most 1 home-manager node (found ${toString hmCount})";
+          assert nixpkgs.lib.assertMsg (
+            craneCount <= 1
+          ) "flake.lock must contain at most 1 crane node (found ${toString craneCount})";
+          pkgs.runCommand "desktop-flake-lock-hygiene" { } ''
+            touch $out
+          '';
       };
 
       # Tests `nix flake check` never builds; run one by name, for example

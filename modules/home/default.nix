@@ -179,12 +179,14 @@ in
       dotfiles = {
         bootstrap.template =
           desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.dotfile-templates;
-        packages = mkAfter [
-          "hyprland"
-          "omarchy"
-          "walker"
-          "wofi"
-        ];
+        packages = mkAfter (
+          lib.optionals (cfg.environment == "hyprland") [
+            "hyprland"
+            "omarchy"
+            "walker"
+            "wofi"
+          ]
+        );
       };
     };
 

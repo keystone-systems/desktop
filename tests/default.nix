@@ -12,8 +12,6 @@
   self,
   nixpkgs,
   home-manager,
-  hyprland,
-  hyprpaper,
   omarchy,
   terminal,
   system,
@@ -117,11 +115,11 @@ let
     keystone.desktop.remoteDesktop.enable = true;
   };
   evalNiri = mkEval "niri" { };
-  canonicalHyprlandPackage = hyprland.packages.${system}.hyprland;
-  canonicalHyprpaperPackage = hyprpaper.packages.${system}.hyprpaper;
+  canonicalHyprlandPackage = pkgs.hyprland;
+  canonicalHyprpaperPackage = pkgs.hyprpaper;
   usesCanonicalHyprlandPackage =
     evalHyprland.config.programs.hyprland.package == canonicalHyprlandPackage;
-  usesCanonicalHyprpaperSystemPackage = lib.elem canonicalHyprpaperPackage evalHyprland.config.environment.systemPackages;
+  usesCanonicalHyprpaperSystemPackage = lib.elem canonicalHyprpaperPackage homeStandalone.config.home.packages;
   hyprpaperExecStart = map builtins.unsafeDiscardStringContext (
     homeStandalone.config.systemd.user.services.hyprpaper.Service.ExecStart
   );
@@ -191,7 +189,9 @@ let
     "keystone-suspend"
   ];
   systemPackageNames = map lib.getName evalHyprland.config.environment.systemPackages;
-  missingBinaries = lib.filter (name: !(lib.elem name systemPackageNames)) templateBinaries;
+  homePackageNames = map lib.getName homeStandalone.config.home.packages;
+  installedPackageNames = systemPackageNames ++ homePackageNames;
+  missingBinaries = lib.filter (name: !(lib.elem name installedPackageNames)) templateBinaries;
   # Commands the stowed hypridle.conf invokes by bare name, mapped to the
   # package that must supply them. Asserted against the RENDERED unit (below)
   # rather than the pre-merge option: the drop-in NixOS generates is what
@@ -367,7 +367,7 @@ let
   omarchyRuntime = builtins.dirOf (builtins.dirOf (builtins.head omarchyShellUnit.Service.ExecStart));
   omarchyRuntimePackage = lib.findFirst (
     package: lib.getName package == "keystone-omarchy-quattro-runtime"
-  ) (throw "Quattro runtime package is missing") evalHyprland.config.environment.systemPackages;
+  ) (throw "Quattro runtime package is missing") homeStandalone.config.home.packages;
   omarchyPrivateRuntimePackage = omarchyRuntimePackage.runtimeTree;
   keystoneMenuPackage = lib.findFirst (
     package: lib.getName package == "keystone-menu"
@@ -377,7 +377,7 @@ let
     "omarchy-launch-floating-terminal-with-presentation"
     "omarchy-update"
   ];
-  quattroRuntimeInstalled = lib.elem "keystone-omarchy-quattro-runtime" systemPackageNames;
+  quattroRuntimeInstalled = lib.elem "keystone-omarchy-quattro-runtime" homePackageNames;
   omarchyShellPath = lib.findFirst (
     value: lib.hasPrefix "PATH=" value
   ) "" omarchyShellUnit.Service.Environment;
@@ -2578,7 +2578,7 @@ in
   };
   desktop-lock-recovery = import ./module/desktop-lock-recovery.nix { inherit pkgs; };
   desktop-hyprland-lua = import ./module/desktop-hyprland-lua.nix {
-    inherit pkgs hyprland system;
+    inherit pkgs system;
   };
   desktop-main-menu-entries = import ./module/desktop-main-menu-entries.nix {
     inherit

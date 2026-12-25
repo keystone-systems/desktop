@@ -1,10 +1,9 @@
 {
   pkgs,
-  hyprland,
   system,
 }:
 let
-  hyprlandPkg = hyprland.packages.${system}.hyprland;
+  hyprlandPkg = pkgs.hyprland;
 in
 pkgs.runCommand "test-desktop-hyprland-lua"
   {

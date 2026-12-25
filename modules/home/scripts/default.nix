@@ -10,11 +10,9 @@ let
   cfg = config.keystone.desktop;
   devScripts = import ../../../lib/dev-script-link.nix { inherit lib; };
   inherit (devScripts) mkHomeScriptCommand;
-  hyprlandPkg = desktopInputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
-  keystoneLockPkg =
-    desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.keystone-lock;
-  keystoneSuspendPkg =
-    desktopInputs.desktopSelf.packages.${pkgs.stdenv.hostPlatform.system}.keystone-suspend;
+  hyprlandPkg = pkgs.hyprland;
+  keystoneLockPkg = pkgs.keystone-desktop.keystone-lock;
+  keystoneSuspendPkg = pkgs.keystone-desktop.keystone-suspend;
 
   # Screen recording script using gpu-screen-recorder. Quattro polls the
   # recording command widget, so no out-of-band refresh signal is required.

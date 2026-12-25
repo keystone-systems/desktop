@@ -1,12 +1,6 @@
 { pkgs, desktopInputs }:
 let
-  system = pkgs.stdenv.hostPlatform.system;
-  # The pinned 0.3.1 source does not compile with Qt 6.12.
-  quickshell =
-    if pkgs.lib.versionAtLeast pkgs.qt6.qtbase.version "6.12" then
-      pkgs.quickshell
-    else
-      desktopInputs.quickshell.packages.${system}.quickshell;
+  quickshell = pkgs.quickshell;
   publicUpstreamScripts = [
     "omarchy-launch-shell"
     "omarchy-shell"
@@ -267,7 +261,7 @@ let
     procps
     util-linux
     libnotify
-    desktopInputs.hyprland.packages.${system}.hyprland
+    hyprland
     networkmanager
     iw
     iproute2
