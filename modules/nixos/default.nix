@@ -4,6 +4,7 @@
 {
   config,
   lib,
+  options,
   ...
 }:
 with lib;
@@ -44,7 +45,18 @@ in
       '';
     };
 
-    remoteDesktop = import ../remote-desktop-options.nix { inherit lib; };
+    remoteDesktop = (import ../remote-desktop-options.nix { inherit lib; }) // {
+      managedOutOfBand = mkOption {
+        type = types.bool;
+        default = false;
+        description = ''
+          Acknowledge that the primary user's standalone Home Manager flake owns
+          the Hyprland remote-desktop user service when embedded Home Manager is
+          absent, while keeping NixOS-level Tailscale assertions and `user@`
+          startup/shutdown ordering active.
+        '';
+      };
+    };
 
     camera.libcamera.enable = mkOption {
       type = types.bool;
@@ -103,35 +115,57 @@ in
     };
   };
 
-  config = mkIf cfg.enable {
-    # Pass the DE selection down to Home Manager. The homeModules.default
-    # import itself stays hoisted in the flake wrapper — only the option
-    # value is threaded here.
-    home-manager.sharedModules = [
-      { keystone.desktop.environment = lib.mkDefault cfg.environment; }
-    ];
+  config = mkIf cfg.enable (mkMerge [
+    # Pass the DE selection down to Home Manager when the embedded HM NixOS
+    # module is present. In out-of-band Home Manager mode, HM is reconciled
+    # per-user by ks-home-apply@<user>.service instead of NixOS rebuilds.
+    (optionalAttrs (options ? home-manager) {
+      home-manager.sharedModules = [
+        { keystone.desktop.environment = lib.mkDefault cfg.environment; }
+      ];
 
-    # The NixOS policy is authoritative and belongs only to the primary
-    # desktop user. sharedModules would broadcast the listener and credential
-    # path to every Home Manager user on a multi-user host. Only Hyprland's
-    # server lives in Home Manager; GNOME's is configured in ./gnome.nix.
-    home-manager.users = lib.mkIf (cfg.remoteDesktop.enable && cfg.environment == "hyprland") {
-      ${cfg.user}.keystone.desktop.remoteDesktop = cfg.remoteDesktop;
-    };
+      # The NixOS policy is authoritative and belongs only to the primary
+      # desktop user. sharedModules would broadcast the listener and credential
+      # path to every Home Manager user on a multi-user host. Only Hyprland's
+      # server lives in Home Manager; GNOME's is configured in ./gnome.nix.
+      home-manager.users =
+        lib.mkIf
+          (cfg.remoteDesktop.enable && !cfg.remoteDesktop.managedOutOfBand && cfg.environment == "hyprland")
+          {
+            ${cfg.user}.keystone.desktop.remoteDesktop = builtins.removeAttrs cfg.remoteDesktop [
+              "managedOutOfBand"
+            ];
+          };
+    })
 
-    assertions = lib.optional tailscaleRemoteDesktop {
-      assertion = config.services.tailscale.enable;
-      message = "Tailscale must be enabled when keystone.desktop.remoteDesktop uses automatic Tailscale binding";
-    };
+    {
+      assertions =
+        lib.optional tailscaleRemoteDesktop {
+          assertion = config.services.tailscale.enable;
+          message = "Tailscale must be enabled when keystone.desktop.remoteDesktop uses automatic Tailscale binding";
+        }
+        ++
+          lib.optional
+            (
+              !(options ? home-manager)
+              && cfg.remoteDesktop.enable
+              && !cfg.remoteDesktop.managedOutOfBand
+              && cfg.environment == "hyprland"
+            )
+            {
+              assertion = false;
+              message = "keystone.desktop.remoteDesktop on Hyprland cannot be projected without embedded Home Manager; set keystone.desktop.remoteDesktop.managedOutOfBand = true to keep NixOS Tailscale ordering while configuring the listener in the user's standalone Home Manager flake";
+            };
 
-    # This system-manager edge is deliberately attached to the user manager,
-    # not to the RDP user unit: user units cannot order themselves against a
-    # system unit. After= starts the manager after tailscaled and reverses at
-    # shutdown, so every graphical user service, including hypr-rdp, is gone
-    # before tailscaled stops. Wants= puts both units in the startup transaction.
-    systemd.services."user@" = mkIf tailscaleRemoteDesktop {
-      wants = [ "tailscaled.service" ];
-      after = [ "tailscaled.service" ];
-    };
-  };
+      # This system-manager edge is deliberately attached to the user manager,
+      # not to the RDP user unit: user units cannot order themselves against a
+      # system unit. After= starts the manager after tailscaled and reverses at
+      # shutdown, so every graphical user service, including hypr-rdp, is gone
+      # before tailscaled stops. Wants= puts both units in the startup transaction.
+      systemd.services."user@" = mkIf tailscaleRemoteDesktop {
+        wants = [ "tailscaled.service" ];
+        after = [ "tailscaled.service" ];
+      };
+    }
+  ]);
 }

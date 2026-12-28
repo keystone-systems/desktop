@@ -68,6 +68,41 @@
         inherit system;
         overlays = [ self.overlays.default ];
       };
+      mkHome =
+        {
+          system ? "x86_64-linux",
+          username,
+          homeDirectory ? "/home/${username}",
+          stateVersion ? "25.05",
+          environment ? "hyprland",
+          extraModules ? [ ],
+          pkgs ? import nixpkgs {
+            inherit system;
+            overlays = [ self.overlays.default ];
+          },
+        }:
+        home-manager.lib.homeManagerConfiguration {
+          inherit pkgs;
+          modules = [
+            self.homeModules.default
+            {
+              home.username = nixpkgs.lib.mkDefault username;
+              home.homeDirectory = nixpkgs.lib.mkDefault homeDirectory;
+              home.stateVersion = nixpkgs.lib.mkDefault stateVersion;
+              programs.home-manager.enable = nixpkgs.lib.mkDefault true;
+              keystone.terminal = {
+                enable = nixpkgs.lib.mkDefault true;
+                ai.enable = nixpkgs.lib.mkDefault false;
+                git.enable = nixpkgs.lib.mkDefault false;
+              };
+              keystone.desktop = {
+                enable = nixpkgs.lib.mkDefault true;
+                environment = nixpkgs.lib.mkDefault environment;
+              };
+            }
+          ]
+          ++ extraModules;
+        };
       desktopManifest = terminal.lib.dotfiles.manifestFrom ./templates;
       manifestOverlap = nixpkgs.lib.intersectLists (map (
         entry: entry.path
@@ -109,6 +144,14 @@
           imports = [
             nix-flatpak.nixosModules.nix-flatpak
             ./modules/nixos/default.nix
+            (
+              { options, ... }:
+              {
+                config = nixpkgs.lib.optionalAttrs (options ? home-manager) {
+                  home-manager.sharedModules = [ self.homeModules.default ];
+                };
+              }
+            )
           ];
           # Hoisted here, NEVER computed from _module.args (see above).
           _module.args.desktopInputs = desktopInputs;
@@ -117,7 +160,6 @@
           # keystone-dpms-wake}; the wrapper applies the overlay so consumers
           # do not have to.
           nixpkgs.overlays = [ self.overlays.default ];
-          home-manager.sharedModules = [ self.homeModules.default ];
         };
         # Bare per-DE modules, à-la-carte. They read the option surface
         # declared by modules/nixos/default.nix and expect desktopInputs in
@@ -216,6 +258,7 @@
       };
 
       lib = {
+        inherit mkHome;
         templatesPath = ./templates;
         dotfiles.manifest =
           assert nixpkgs.lib.assertMsg (manifestOverlap == [ ]) manifestOverlapMessage;
@@ -229,6 +272,139 @@
           find ${self} -name '*.nix' -exec nixfmt --check {} +
           touch $out
         '';
+        mk-home-multi-user =
+          let
+            alice = mkHome {
+              inherit system;
+              pkgs = overlaidPkgs;
+              username = "alice";
+            };
+            bob = mkHome {
+              inherit system;
+              pkgs = overlaidPkgs;
+              username = "bob";
+            };
+            drvKey = p: builtins.unsafeDiscardStringContext p.drvPath;
+            bDrvs = builtins.listToAttrs (
+              map (p: {
+                name = drvKey p;
+                value = true;
+              }) bob.config.home.packages
+            );
+            sharedCount = builtins.length (
+              builtins.filter (p: builtins.hasAttr (drvKey p) bDrvs) alice.config.home.packages
+            );
+            totalCount = builtins.length alice.config.home.packages;
+          in
+          assert nixpkgs.lib.assertMsg (
+            alice.config.home.username == "alice" && alice.config.home.homeDirectory == "/home/alice"
+          ) "mkHome must bind alice's username and homeDirectory";
+          assert nixpkgs.lib.assertMsg (
+            bob.config.home.username == "bob" && bob.config.home.homeDirectory == "/home/bob"
+          ) "mkHome must bind bob's username and homeDirectory";
+          assert nixpkgs.lib.assertMsg (totalCount > 0 && sharedCount * 10 >= totalCount * 8)
+            "at least 80% of desktop home.packages must be shared username-independently (got ${toString sharedCount}/${toString totalCount})";
+          pkgs.runCommand "desktop-mk-home-multi-user" { } ''
+            touch $out
+          '';
+        nixos-without-home-manager =
+          let
+            eval = nixpkgs.lib.nixosSystem {
+              inherit system;
+              modules = [
+                self.nixosModules.default
+                {
+                  system.stateVersion = "25.05";
+                  boot.loader.systemd-boot.enable = true;
+                  fileSystems."/" = {
+                    device = "/dev/null";
+                    fsType = "ext4";
+                  };
+                  users.users.alice.isNormalUser = true;
+                  keystone.desktop = {
+                    enable = true;
+                    user = "alice";
+                  };
+                }
+              ];
+            };
+            evalRemoteDesktop = nixpkgs.lib.nixosSystem {
+              inherit system;
+              modules = [
+                self.nixosModules.default
+                {
+                  system.stateVersion = "25.05";
+                  boot.loader.systemd-boot.enable = true;
+                  fileSystems."/" = {
+                    device = "/dev/null";
+                    fsType = "ext4";
+                  };
+                  users.users.alice.isNormalUser = true;
+                  services.tailscale.enable = true;
+                  keystone.desktop = {
+                    enable = true;
+                    user = "alice";
+                    environment = "hyprland";
+                    remoteDesktop.enable = true;
+                  };
+                }
+              ];
+            };
+            evalRemoteDesktopOutOfBand = nixpkgs.lib.nixosSystem {
+              inherit system;
+              modules = [
+                self.nixosModules.default
+                {
+                  system.stateVersion = "25.05";
+                  boot.loader.systemd-boot.enable = true;
+                  fileSystems."/" = {
+                    device = "/dev/null";
+                    fsType = "ext4";
+                  };
+                  users.users.alice.isNormalUser = true;
+                  services.tailscale.enable = true;
+                  keystone.desktop = {
+                    enable = true;
+                    user = "alice";
+                    environment = "hyprland";
+                    remoteDesktop = {
+                      enable = true;
+                      managedOutOfBand = true;
+                    };
+                  };
+                }
+              ];
+            };
+            failedRemoteDesktopAssertions = builtins.filter (
+              a: !a.assertion
+            ) evalRemoteDesktop.config.assertions;
+          in
+          assert nixpkgs.lib.assertMsg (
+            !(eval.options ? home-manager)
+          ) "desktop nixosModules.default must evaluate cleanly without embedded home-manager";
+          assert nixpkgs.lib.assertMsg eval.config.keystone.desktop.enable
+            "desktop nixosModules.default must remain enabled without embedded home-manager";
+          assert nixpkgs.lib.assertMsg (builtins.isString eval.config.system.build.toplevel.drvPath)
+            "desktop nixosModules.default must evaluate system.build.toplevel cleanly without home-manager";
+          assert nixpkgs.lib.assertMsg
+            (builtins.any (
+              a: nixpkgs.lib.hasInfix "keystone.desktop.remoteDesktop on Hyprland" a.message
+            ) failedRemoteDesktopAssertions)
+            "HM-free desktop evaluation must reject NixOS-level Hyprland remoteDesktop instead of silently dropping it";
+          assert nixpkgs.lib.assertMsg
+            (
+              builtins.isString evalRemoteDesktopOutOfBand.config.system.build.toplevel.drvPath
+              &&
+                builtins.elem "tailscaled.service"
+                  evalRemoteDesktopOutOfBand.config.systemd.services."user@".after
+              &&
+                builtins.elem "tailscaled.service"
+                  evalRemoteDesktopOutOfBand.config.systemd.services."user@".wants
+            )
+            "HM-free desktop evaluation with managedOutOfBand = true must retain NixOS Tailscale user@ ordering";
+          pkgs.runCommand "desktop-nixos-without-home-manager" { } ''
+            touch $out
+          '';
         flake-lock-hygiene =
           let
             lock = builtins.fromJSON (builtins.readFile ./flake.lock);
@@ -263,8 +439,44 @@
               selected = nixpkgs.lib.getAttrs names tests;
             in
             selected // { all = pkgs.linkFarm name selected; };
+          sampleA = mkHome {
+            inherit system;
+            pkgs = overlaidPkgs;
+            username = "keystone-prebake-a";
+          };
+          sampleB = mkHome {
+            inherit system;
+            pkgs = overlaidPkgs;
+            username = "keystone-prebake-b";
+          };
+          drvKey = p: builtins.unsafeDiscardStringContext p.drvPath;
+          bDrvs = builtins.listToAttrs (
+            map (p: {
+              name = drvKey p;
+              value = true;
+            }) sampleB.config.home.packages
+          );
+          sharedPackages = builtins.filter (
+            p: builtins.hasAttr (drvKey p) bDrvs
+          ) sampleA.config.home.packages;
         in
         {
+          shared-home-closure = overlaidPkgs.linkFarm "keystone-desktop-shared-home-closure" (
+            [
+              {
+                name = "home-manager";
+                path = home-manager.packages.${system}.home-manager;
+              }
+              {
+                name = "dotfile-templates";
+                path = self.packages.${system}.dotfile-templates;
+              }
+            ]
+            ++ nixpkgs.lib.imap0 (i: p: {
+              name = "packages/${toString i}-${nixpkgs.lib.getName p}";
+              path = p;
+            }) sharedPackages
+          );
           buildTests = tier "build-tests" buildTestNames;
           vmTests = tier "vm-tests" vmTestNames;
         };
