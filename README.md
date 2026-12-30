@@ -326,3 +326,20 @@ git ls-files -z -- '*.sh' | xargs -0 shellcheck --shell=bash
 See `AGENTS.md` for editing conventions (in particular: never probe live
 Wayland sessions from checks, and never reintroduce Nix-side settings
 generation) and `SPEC.md` for the full behavioral spec.
+
+### Automatic GNOME appearance
+
+The GNOME Home Manager profile adds [Night Theme Switcher](https://extensions.gnome.org/extension/2236/night-theme-switcher/)
+to the configured Shell extensions. Its default schedule uses local sunrise
+and sunset. Allow location access or choose a location in the extension's
+preferences. Without location it falls back to scheduled hours. Night Light
+controls display temperature independently. Set
+`keystone.desktop.automaticAppearance = false;` to omit this integration
+when managing appearance yourself. Keep other enabled extensions in the
+Home Manager list, which is declarative.
+
+Apps supporting the system preference can follow it unless pinned in their
+own settings. Legacy GTK themes and existing Stow files are left alone.
+Hyprland retains its graphical adapters and reload hooks without writing
+the GTK theme or color scheme. It gets no GNOME Shell scheduler. A separate
+appearance provider can update GSettings there.
