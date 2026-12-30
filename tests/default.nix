@@ -99,6 +99,13 @@ let
     };
   };
   evalGnome = mkEval "gnome" { };
+  evalGnomeSidecar = mkEval "gnome" {
+    keystone.hyprlandSidecar = {
+      enable = true;
+      flake = "/home/testuser/fleet";
+      homeAttributePattern = "desktop.{host}.{user}";
+    };
+  };
   gnomeRemoteDesktop = {
     services.tailscale.enable = true;
     keystone.desktop.remoteDesktop = {
@@ -2526,6 +2533,25 @@ in
   eval-gnome = mkStubWarningGate "eval-gnome" evalGnome (
     mkDisplayManagerXorCheck "eval-gnome" evalGnome
   );
+  hyprland-sidecar =
+    let
+      cfg = evalGnomeSidecar.config;
+    in
+    assert cfg.services.displayManager.gdm.enable && !cfg.services.greetd.enable;
+    assert !cfg.programs.hyprland.enable;
+    assert builtins.elem cfg.keystone.hyprlandSidecar.sessionPackage
+      cfg.services.displayManager.sessionPackages;
+    assert builtins.elem "gnome-session-pre.target"
+      cfg.systemd.user.services.keystone-gnome-restore-home.requiredBy;
+    pkgs.runCommand "hyprland-sidecar"
+      {
+        inherit (cfg.keystone.hyprlandSidecar) sessionPackage;
+      }
+      ''
+        test -f "$sessionPackage/share/wayland-sessions/hyprland.desktop"
+        REPO_ROOT=${self} bash ${./hyprland-sidecar.sh}
+        touch "$out"
+      '';
   eval-niri = mkStubWarningGate "eval-niri" evalNiri (mkDisplayManagerXorCheck "eval-niri" evalNiri);
 
   # Null-tolerance contract. With integration.ksPackage and

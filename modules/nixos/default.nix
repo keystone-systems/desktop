@@ -21,6 +21,7 @@ in
     ./timezone.nix
     ./hyprland.nix
     ./gnome.nix
+    ./hyprland-sidecar-session.nix
     ./niri.nix
   ];
 

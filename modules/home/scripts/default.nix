@@ -655,6 +655,7 @@ in
           systemd.user.services.keystone-battery-monitor = {
             Unit = {
               Description = "Keystone low battery notification";
+              ConditionPathExistsGlob = "/sys/class/power_supply/BAT*";
             };
             Service = {
               Type = "oneshot";
@@ -665,6 +666,7 @@ in
           systemd.user.timers.keystone-battery-monitor = {
             Unit = {
               Description = "Timer for low battery notification";
+              ConditionPathExistsGlob = "/sys/class/power_supply/BAT*";
             };
             Timer = {
               OnBootSec = "1min";

@@ -192,6 +192,22 @@
           hypr-rdp
           ;
 
+        # Published separately so registering the GDM session does not add
+        # the compositor or its portal to the GNOME NixOS closure.
+        hyprland-session-runtime = overlaidPkgs.buildEnv {
+          name = "hyprland-session-runtime";
+          paths = with overlaidPkgs; [
+            hyprland
+            uwsm
+            hyprlock
+            xdg-desktop-portal-hyprland
+          ];
+          pathsToLink = [
+            "/bin"
+            "/share"
+          ];
+        };
+
         # The composed terminal + desktop tree as one starter set. The two
         # manifests MUST NOT contain the same file path.
         dotfile-templates =
