@@ -2536,13 +2536,16 @@ in
   hyprland-sidecar =
     let
       cfg = evalGnomeSidecar.config;
+      restoreService = cfg.systemd.user.services.keystone-gnome-restore-home;
     in
     assert cfg.services.displayManager.gdm.enable && !cfg.services.greetd.enable;
     assert !cfg.programs.hyprland.enable;
     assert builtins.elem cfg.keystone.hyprlandSidecar.sessionPackage
       cfg.services.displayManager.sessionPackages;
-    assert builtins.elem "gnome-session-pre.target"
-      cfg.systemd.user.services.keystone-gnome-restore-home.requiredBy;
+    assert builtins.elem "gnome-session-pre.target" restoreService.requiredBy;
+    assert builtins.elem "/run/current-system/sw/bin" (
+      lib.splitString ":" (restoreService.environment.PATH or "")
+    );
     pkgs.runCommand "hyprland-sidecar"
       {
         inherit (cfg.keystone.hyprlandSidecar) sessionPackage;

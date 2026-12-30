@@ -116,6 +116,8 @@ in
     # requiredBy propagates failure so GNOME does not start with Hyprland's HM.
     systemd.user.services.keystone-gnome-restore-home = {
       description = "Restore GNOME Home Manager profile before GNOME session startup";
+      # Keystone OS installs ks-home-apply in the active system profile.
+      path = [ "/run/current-system/sw" ];
       requiredBy = [ "gnome-session-pre.target" ];
       before = [
         "gnome-session-pre.target"
