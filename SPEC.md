@@ -25,7 +25,7 @@ desktop/
 │   ├── nixos/              # Option surface, greetd/session wiring, packages
 │   │   ├── common.nix      # DE-agnostic (audio, bluetooth, printing, fonts…)
 │   │   ├── hyprland.nix    # Full implementation
-│   │   └── gnome.nix, niri.nix   # Minimal stubs
+│   │   └── gnome.nix, niri.nix   # GNOME and minimal Niri integration
 │   └── home/
 │       ├── hyprland.nix    # Session user units (hypridle, hyprpaper, lock)
 │       ├── components/     # launcher, screenshot, mako, swayosd, clipboard…
@@ -288,7 +288,7 @@ user's own dotfiles copy) — not in Nix options.
 keystone.desktop = {
   enable = true;
   user = "alice";              # Primary desktop user (greetd initial_session, polkit)
-  environment = "hyprland";    # "hyprland" | "gnome" | "niri" (stubs warn)
+  environment = "hyprland";    # "hyprland" | "gnome" | "niri" (Niri warns)
   obs = {
     enable = true;             # OBS Studio (default: true)
     gpuType = null;            # null | "amd" | "intel" | "nvidia"

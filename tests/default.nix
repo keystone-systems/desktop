@@ -229,7 +229,9 @@ let
     hyprctl = evalHyprland.config.programs.hyprland.package;
   };
   hypridleUnitText = evalHyprland.config.systemd.user.units."hypridle.service".text;
-  hypridleHomeService = homeStandalone.config.systemd.user.services.hypridle.Service;
+  hypridleHomeUnit = homeStandalone.config.systemd.user.services.hypridle;
+  hypridleSessionCondition = "HYPRLAND_INSTANCE_SIGNATURE";
+  hasHypridleSessionCondition = lib.hasInfix "ConditionEnvironment=${hypridleSessionCondition}\n";
   dpmsWakeText = evalHyprland.pkgs.keystone-desktop.keystone-dpms-wake.text;
   # Matching each package's real store path keeps this exact (no version
   # guessing) and keeps the comparison at eval time: only the plain command
@@ -2201,8 +2203,12 @@ in
       {
         hypridleEnabled = lib.boolToString evalHyprland.config.services.hypridle.enable;
         missing = lib.concatStringsSep " " missingHypridleHookBinaries;
-        restart = hypridleHomeService.Restart or "";
-        restartSec = hypridleHomeService.RestartSec or "";
+        restart = hypridleHomeUnit.Service.Restart or "";
+        restartSec = hypridleHomeUnit.Service.RestartSec or "";
+        nixosSessionGuard = lib.boolToString (hasHypridleSessionCondition hypridleUnitText);
+        homeSessionGuard = lib.boolToString (
+          (hypridleHomeUnit.Unit.ConditionEnvironment or "") == hypridleSessionCondition
+        );
       }
       ''
         if [ "$hypridleEnabled" != "true" ]; then
@@ -2211,6 +2217,10 @@ in
         fi
         if [ -n "$missing" ]; then
           echo "FAIL: rendered hypridle unit PATH is missing hook commands: $missing" >&2
+          exit 1
+        fi
+        if [ "$nixosSessionGuard" != true ] || [ "$homeSessionGuard" != true ]; then
+          echo "FAIL: both hypridle units must require the Hyprland instance signature" >&2
           exit 1
         fi
         if [ "$restart" != on-failure ]; then
@@ -2530,16 +2540,25 @@ in
 
         touch "$out"
       '';
-  eval-gnome = mkStubWarningGate "eval-gnome" evalGnome (
-    mkDisplayManagerXorCheck "eval-gnome" evalGnome
-  );
+  eval-gnome =
+    assert lib.assertMsg (
+      !lib.any (lib.hasPrefix "keystone.desktop: gnome support is a minimal stub") evalGnome.config.warnings
+    ) "GNOME must not emit the obsolete stub warning";
+    mkDisplayManagerXorCheck "eval-gnome" evalGnome;
   hyprland-sidecar =
     let
       cfg = evalGnomeSidecar.config;
       restoreService = cfg.systemd.user.services.keystone-gnome-restore-home;
+      withSystemHypridle = evalGnomeSidecar.extendModules {
+        modules = [ { services.hypridle.enable = true; } ];
+      };
     in
     assert cfg.services.displayManager.gdm.enable && !cfg.services.greetd.enable;
     assert !cfg.programs.hyprland.enable;
+    assert !(cfg.systemd.user.units ? "hypridle.service");
+    assert lib.assertMsg (hasHypridleSessionCondition
+      withSystemHypridle.config.systemd.user.units."hypridle.service".text
+    ) "A system hypridle unit on a GNOME sidecar host must require the Hyprland instance signature";
     assert builtins.elem cfg.keystone.hyprlandSidecar.sessionPackage
       cfg.services.displayManager.sessionPackages;
     assert builtins.elem "gnome-session-pre.target" restoreService.requiredBy;

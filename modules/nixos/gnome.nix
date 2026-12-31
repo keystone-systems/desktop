@@ -1,4 +1,4 @@
-# Keystone Desktop — GNOME environment (minimal stub).
+# Keystone Desktop — GNOME environment.
 {
   config,
   lib,
@@ -93,10 +93,6 @@ in
       {
         services.displayManager.gdm.enable = true;
         services.desktopManager.gnome.enable = true;
-        # Warning, not assertion — stubs must evaluate and boot.
-        warnings = [
-          "keystone.desktop: gnome support is a minimal stub — no keystone menus or lock integration"
-        ];
       }
 
       (lib.mkIf rdp.enable {

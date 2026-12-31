@@ -259,6 +259,7 @@ in
     systemd.user.services.hypridle = {
       Unit = {
         Description = "Hyprland idle manager";
+        ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         Requisite = [ "graphical-session.target" ];

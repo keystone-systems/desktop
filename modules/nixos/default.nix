@@ -41,8 +41,8 @@ in
       ];
       default = "hyprland";
       description = ''
-        Desktop environment to configure. "hyprland" is the full keystone
-        experience; "gnome" and "niri" are minimal stubs.
+        Desktop environment to configure. "gnome" supports an optional
+        Hyprland sidecar session. "niri" has minimal integration.
       '';
     };
 

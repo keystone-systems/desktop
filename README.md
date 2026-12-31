@@ -29,7 +29,7 @@ injects the keystone-built integrations (`ks`, `agenix`, slidev). Just set:
 keystone.desktop = {
   enable = true;
   user = "alice";
-  environment = "hyprland"; # default; "gnome"/"niri" are minimal stubs
+  environment = "hyprland"; # default; "gnome" supports an optional Hyprland sidecar
 };
 ```
 

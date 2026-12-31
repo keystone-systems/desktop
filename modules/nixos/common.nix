@@ -225,9 +225,16 @@ in
     # NOTE: We cannot set OOMScoreAdjust for wayland-wm@Hyprland directly because
     # NixOS creates a replacement unit instead of a drop-in override, which removes
     # ExecStart and breaks the UWSM template-based service entirely.
-    systemd.user.services = {
-      docker.serviceConfig.OOMScoreAdjust = 1000;
-      podman.serviceConfig.OOMScoreAdjust = 1000;
-    };
+    systemd.user.services = mkMerge [
+      {
+        docker.serviceConfig.OOMScoreAdjust = 1000;
+        podman.serviceConfig.OOMScoreAdjust = 1000;
+      }
+      # The packaged unit is wanted by any graphical session. UWSM imports
+      # this signature before starting Hyprland's graphical session target.
+      (mkIf config.services.hypridle.enable {
+        hypridle.unitConfig.ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
+      })
+    ];
   };
 }
