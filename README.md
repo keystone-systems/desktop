@@ -63,6 +63,11 @@ are null (the standalone default).
 `nixosModules.default` (which dispatches on `keystone.desktop.environment`)
 is the supported entry point.
 
+## Browser graphics
+
+See [Hardware WebGPU in Linux Chrome](docs/chrome-webgpu.md) for the Vulkan
+requirements, launcher flags, and a way to verify hardware acceleration.
+
 ## Storage warnings
 
 The existing `keystone-disk-monitor` user timer checks every minute. It warns
