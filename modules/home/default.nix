@@ -265,6 +265,10 @@ in
     # GCR exclusively so GNOME Keyring is the only passphrase store.
     services.ssh-agent.enable = mkForce false;
 
+    # Tell Nixpkgs Electron/Chromium wrappers to select Wayland automatically
+    # across standalone Home Manager sessions (Hyprland, GNOME, Niri).
+    home.sessionVariables.NIXOS_OZONE_WL = mkDefault "1";
+
     # UHK Agent copies firmware docs from the Nix store into ~/.config/uhk-agent.
     # Those source files are read-only, and the app preserves that mode, which
     # breaks later updates when it tries to refresh docs for the current firmware.

@@ -57,6 +57,10 @@ in
     # Enables virtio-gpu support in VMs and hardware GPU on bare metal.
     hardware.graphics.enable = mkDefault true;
 
+    # Tell Nixpkgs Electron/Chromium wrappers to select Wayland automatically
+    # across all Keystone desktop environments (Hyprland, GNOME, Niri).
+    environment.sessionVariables.NIXOS_OZONE_WL = mkDefault "1";
+
     # Pipewire audio stack
     security.rtkit.enable = mkDefault true;
     services.pulseaudio.enable = mkDefault false;

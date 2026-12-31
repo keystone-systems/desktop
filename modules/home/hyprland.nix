@@ -151,9 +151,9 @@ in
       export QT_STYLE_OVERRIDE=kvantum
       export SDL_VIDEODRIVER=wayland
       export MOZ_ENABLE_WAYLAND=1
+      export NIXOS_OZONE_WL=1
       export ELECTRON_OZONE_PLATFORM_HINT=wayland
       export OZONE_PLATFORM=wayland
-      export CHROMIUM_FLAGS="--enable-features=UseOzonePlatform --ozone-platform=wayland --gtk-version=4"
       export XCOMPOSEFILE="$HOME/.XCompose"
       export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
     '';

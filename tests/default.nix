@@ -2265,6 +2265,9 @@ in
         nativeBuildInputs = [ pkgs.gnugrep ];
         greetd = lib.boolToString evalHyprland.config.services.greetd.enable;
         gdm = lib.boolToString evalHyprland.config.services.displayManager.gdm.enable;
+        hyprlandOzoneWl = evalHyprland.config.environment.sessionVariables.NIXOS_OZONE_WL or "";
+        homeHyprlandOzoneWl = homeStandalone.config.home.sessionVariables.NIXOS_OZONE_WL or "";
+        homeGnomeOzoneWl = homePowerDebugGnome.config.home.sessionVariables.NIXOS_OZONE_WL or "";
         pipewireRealtimeDisabled = lib.concatStringsSep " " pipewireRealtimeDisabledEnvironments;
         audioRealtimeOptOut = lib.boolToString audioRealtimeOptOutWorks;
         wineNtsyncDefaultOff = lib.boolToString wineNtsyncDefaultDisabled;
@@ -2279,6 +2282,11 @@ in
       ''
         if [ "$greetd" = "$gdm" ]; then
           echo "FAIL(eval-hyprland): expected exactly one of greetd/gdm; got greetd=$greetd gdm=$gdm" >&2
+          exit 1
+        fi
+
+        if [ "$hyprlandOzoneWl" != "1" ] || [ "$homeHyprlandOzoneWl" != "1" ] || [ "$homeGnomeOzoneWl" != "1" ]; then
+          echo "FAIL(eval-hyprland): expected NIXOS_OZONE_WL=1 on Hyprland/GNOME (nixos=$hyprlandOzoneWl hm-hyprland=$homeHyprlandOzoneWl hm-gnome=$homeGnomeOzoneWl)" >&2
           exit 1
         fi
 
@@ -2465,6 +2473,12 @@ in
           '^export SSH_AUTH_SOCK="\$XDG_RUNTIME_DIR/gcr/ssh"$' "$uwsmEnv"
         require "the generated UWSM environment lacks the Wayland GTK backend" \
           '^export GDK_BACKEND=wayland,x11$' "$uwsmEnv"
+        require "the generated UWSM environment lacks NIXOS_OZONE_WL=1" \
+          '^export NIXOS_OZONE_WL=1$' "$uwsmEnv"
+        refute "the generated UWSM environment still exports obsolete CHROMIUM_FLAGS" \
+          '^export CHROMIUM_FLAGS=' "$uwsmEnv"
+        refute "the generated UWSM environment still references removed UseOzonePlatform" \
+          'UseOzonePlatform' "$uwsmEnv"
         require "the generated UWSM environment lacks the compose file" \
           '^export XCOMPOSEFILE="\$HOME/\.XCompose"$' "$uwsmEnv"
         refute "the generated UWSM environment reconstructs PATH" \
@@ -2544,6 +2558,9 @@ in
     assert lib.assertMsg (
       !lib.any (lib.hasPrefix "keystone.desktop: gnome support is a minimal stub") evalGnome.config.warnings
     ) "GNOME must not emit the obsolete stub warning";
+    assert lib.assertMsg (
+      (evalGnome.config.environment.sessionVariables.NIXOS_OZONE_WL or "") == "1"
+    ) "GNOME must export NIXOS_OZONE_WL=1 for Wayland Electron/Chromium wrappers";
     mkDisplayManagerXorCheck "eval-gnome" evalGnome;
   hyprland-sidecar =
     let
