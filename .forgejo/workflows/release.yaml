@@ -1,48 +1,13 @@
-name: Release proposal
+name: Release
 on:
   push:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
-    inputs:
-      release_sha:
-        description: Optional previously merged release commit to recover publication
-        type: string
 concurrency:
   group: release-main
   cancel-in-progress: false
 jobs:
-  release:
-    if: vars.SOFTWARE_FACTORY_ENABLED == 'true' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-slim' }}
-    timeout-minutes: 20
-    steps:
-      - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          github-server-url: https://git.ncrmro.com
-          fetch-depth: 0
-          persist-credentials: false
-          path: target
-      - name: Fetch current release tooling
-        env:
-          URL: https://git.ncrmro.com
-        run: |
-          git clone --no-checkout "$URL/ncrmro/agents.git" agent-package
-          git -C agent-package checkout --detach origin/main
-      - name: Publish human-merged version and refresh proposal
-        env:
-          FORGEJO_URL: https://git.ncrmro.com
-          REPO: ${{ github.repository }}
-          RECOVERY_SHA: ${{ github.event.inputs.release_sha }}
-          RELEASE_SHA: ${{ github.event.inputs.release_sha || github.sha }}
-          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
-          RUN_URL: https://git.ncrmro.com/${{ github.repository }}/actions/runs/${{ github.run_number }}
-          RELEASE_HUMANS: 'ncrmro'
-        run: |
-          # working-directory fails on runner-latest (mkdir: Permission denied),
-          # so enter the checkout here.
-          cd "$GITHUB_WORKSPACE/target"
-          nix shell github:NixOS/nixpkgs/0968519e14f7aa7d3e9b389682bd74d2b51c8ce8#git-cliff github:NixOS/nixpkgs/0968519e14f7aa7d3e9b389682bd74d2b51c8ce8#nodejs_22 --command node ../agent-package/scripts/release.mjs
   mirror:
     if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ${{ vars.CI_RUNNER }}
