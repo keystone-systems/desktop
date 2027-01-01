@@ -335,13 +335,25 @@ generation) and `SPEC.md` for the full behavioral spec.
 ### Automatic GNOME appearance
 
 The GNOME Home Manager profile adds [Night Theme Switcher](https://extensions.gnome.org/extension/2236/night-theme-switcher/)
-to the configured Shell extensions. Its default schedule uses local sunrise
-and sunset. Allow location access or choose a location in the extension's
-preferences. Without location it falls back to scheduled hours. Night Light
-controls display temperature independently. Set
-`keystone.desktop.automaticAppearance = false;` to omit this integration
-when managing appearance yourself. Keep other enabled extensions in the
-Home Manager list, which is declarative.
+to the configured Shell extensions and enables GNOME Location Services
+(`org/gnome/system/location` `enabled = true`, via `lib.mkDefault`) so local
+sunrise and sunset work out of the box via GeoClue on fresh profiles. Because
+Home Manager reapplies `dconf.settings` on activation, disabling Location in
+GNOME Settings does not stick; to opt out of location access without triggering
+Night Theme Switcher's GeoClue error fallback, set
+`dconf.settings."org/gnome/system/location".enabled = false;` together with
+either `manual-location = true` (and coordinates) under
+`org/gnome/shell/extensions/nightthemeswitcher/location` or
+`manual-schedule = true` under
+`org/gnome/shell/extensions/nightthemeswitcher/time`. If a profile previously
+hit a GeoClue error (including an offline login), Night Theme Switcher persists
+`manual-schedule = true`; reset it once with
+`dconf reset /org/gnome/shell/extensions/nightthemeswitcher/time/manual-schedule`
+(or disable Manual Schedule in the extension preferences) and re-login. Night
+Light controls display temperature independently. Set
+`keystone.desktop.automaticAppearance = false;` to omit this integration when
+managing appearance yourself. Keep other enabled extensions in the Home Manager
+list, which is declarative.
 
 Apps supporting the system preference can follow it unless pinned in their
 own settings. Legacy GTK themes and existing Stow files are left alone.

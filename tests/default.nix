@@ -2562,6 +2562,78 @@ in
       (evalGnome.config.environment.sessionVariables.NIXOS_OZONE_WL or "") == "1"
     ) "GNOME must export NIXOS_OZONE_WL=1 for Wayland Electron/Chromium wrappers";
     mkDisplayManagerXorCheck "eval-gnome" evalGnome;
+  gnome-automatic-appearance =
+    let
+      switcher = pkgs.gnomeExtensions.night-theme-switcher;
+      switcherUuid = switcher.extensionUuid;
+      enabledExtensions =
+        hm:
+        let
+          raw = hm.config.dconf.settings."org/gnome/shell".enabled-extensions or [ ];
+          items = if builtins.isAttrs raw && raw ? value then raw.value else raw;
+        in
+        map (v: if builtins.isAttrs v && v ? value then v.value else v) items;
+      hasSwitcher = hm: lib.elem switcher hm.config.home.packages;
+      gnomeBase = {
+        keystone.terminal.git.enable = false;
+        keystone.desktop = {
+          enable = true;
+          environment = "gnome";
+        };
+      };
+      mkGnome = extra: mkHomeConfig (lib.recursiveUpdate gnomeBase extra);
+      gnomeDefault = mkGnome { };
+      gnomeOptOut = mkGnome { keystone.desktop.automaticAppearance = false; };
+      gnomeCustom = mkGnome {
+        keystone.terminal.theme.catalogs = lib.mkAfter [
+          {
+            name = "user";
+            path = "/tmp/user-themes";
+          }
+        ];
+        dconf.settings = {
+          "org/gnome/shell".enabled-extensions = [ "example@consumer.invalid" ];
+          "org/gnome/system/location".enabled = false;
+        };
+      };
+      catalogNames = hm: map (c: c.name) hm.config.keystone.terminal.theme.catalogs;
+    in
+    assert lib.assertMsg (hasSwitcher gnomeDefault)
+      "GNOME Home Manager profile must install night-theme-switcher by default";
+    assert lib.assertMsg (lib.elem switcherUuid (
+      enabledExtensions gnomeDefault
+    )) "GNOME automaticAppearance must enable night-theme-switcher in enabled-extensions";
+    assert lib.assertMsg (
+      (gnomeDefault.config.dconf.settings."org/gnome/system/location".enabled or false) == true
+    ) "GNOME automaticAppearance must enable org/gnome/system/location by default";
+    assert lib.assertMsg
+      (
+        !(hasSwitcher gnomeOptOut)
+        && !(lib.elem switcherUuid (enabledExtensions gnomeOptOut))
+        && !(gnomeOptOut.config.dconf.settings."org/gnome/system/location" or { } ? enabled)
+      )
+      "keystone.desktop.automaticAppearance = false must omit night-theme-switcher and location setting";
+    assert lib.assertMsg (
+      lib.elem "example@consumer.invalid" (enabledExtensions gnomeCustom)
+      && lib.elem switcherUuid (enabledExtensions gnomeCustom)
+      && gnomeCustom.config.dconf.settings."org/gnome/system/location".enabled == false
+    ) "Consumer dconf overrides for enabled-extensions and location must merge cleanly";
+    assert lib.assertMsg (
+      catalogNames gnomeDefault == [ "terminal" ]
+      &&
+        catalogNames gnomeCustom == [
+          "terminal"
+          "user"
+        ]
+    ) "GNOME profile must preserve the built-in terminal theme catalog when consumers append catalogs";
+    assert lib.assertMsg (
+      !(hasSwitcher homeStandalone)
+      && !(lib.elem switcherUuid (enabledExtensions homeStandalone))
+      && !(homeStandalone.config.dconf.settings."org/gnome/system/location" or { } ? enabled)
+    ) "Hyprland Home Manager profile must not install night-theme-switcher or GNOME location setting";
+    pkgs.runCommand "gnome-automatic-appearance" { } ''
+      touch "$out"
+    '';
   hyprland-sidecar =
     let
       cfg = evalGnomeSidecar.config;

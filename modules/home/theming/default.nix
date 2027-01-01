@@ -112,9 +112,26 @@ in
   };
 
   config = lib.mkMerge [
+    (lib.mkIf (cfg.enable && cfg.environment == "gnome") {
+      # Preserve the built-in terminal theme catalog when consumers append user
+      # catalogs via lib.mkAfter (option defaults are dropped once any config
+      # definition exists).
+      keystone.terminal.theme.catalogs = lib.mkBefore [
+        {
+          name = "terminal";
+          path = desktopInputs.terminalThemeCatalog;
+        }
+      ];
+    })
     (lib.mkIf (cfg.enable && cfg.environment == "gnome" && cfg.automaticAppearance) {
       home.packages = [ switcher ];
-      dconf.settings."org/gnome/shell".enabled-extensions = lib.mkAfter [ switcher.extensionUuid ];
+      dconf.settings = {
+        "org/gnome/shell".enabled-extensions = lib.mkAfter [ switcher.extensionUuid ];
+        # Night Theme Switcher queries GeoClue as org.gnome.Shell on startup.
+        # GNOME defaults org.gnome.system.location enabled=false, which causes
+        # GeoClue denial and flips manual-schedule=true (6:00-20:00).
+        "org/gnome/system/location".enabled = lib.mkDefault true;
+      };
     })
     (lib.mkIf (cfg.enable && cfg.environment == "hyprland") {
       keystone.terminal.theme.catalogs = [
