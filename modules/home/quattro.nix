@@ -24,6 +24,7 @@ in
     systemd.user.services.omarchy-shell = {
       Unit = {
         Description = "Omarchy Quattro desktop shell";
+        ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         Requisite = [ "graphical-session.target" ];

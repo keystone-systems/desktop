@@ -20,6 +20,7 @@ in
     systemd.user.services.wl-clip-persist = {
       Unit = {
         Description = "Wayland clipboard persistence";
+        ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         Requisite = [ "graphical-session.target" ];
@@ -34,6 +35,7 @@ in
     systemd.user.services.clipse-listen = {
       Unit = {
         Description = "Clipse clipboard history listener";
+        ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
         PartOf = [ "graphical-session.target" ];
         After = [
           "graphical-session.target"

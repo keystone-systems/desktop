@@ -316,6 +316,8 @@ changing what they cover:
 ```sh
 nix build -L .#buildTests.home-standalone        # needs long builds when the store is cold
 nix build -L .#vmTests.template-dotfiles-twin    # NixOS VM test, needs KVM
+nix build -L .#vmTests.gnome-digital-twin        # booted GNOME QEMU twin + PNG screenshots + manifest.json
+nix build -L .#vmTests.hyprland-digital-twin     # booted Hyprland QEMU twin + PNG screenshots + manifest.json
 nix build -L .#buildTests.all                    # every build test
 nix eval .#buildTests --apply builtins.attrNames # list them
 ```

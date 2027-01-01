@@ -38,4 +38,67 @@ jobs:
           persist-credentials: false
       - name: Lint shell scripts
         # --shell=bash: the timezone scripts are script bodies with no shebang.
-        run: git ls-files -z -- '*.sh' | xargs -0 nix shell --inputs-from . nixpkgs#shellcheck --command shellcheck --shell=bash
+        run: |
+          if command -v shellcheck >/dev/null 2>&1; then
+            git ls-files -z -- '*.sh' | xargs -0 shellcheck --shell=bash
+          else
+            git ls-files -z -- '*.sh' | xargs -0 nix shell --inputs-from . nixpkgs#shellcheck --command shellcheck --shell=bash
+          fi
+
+  digital-twin-evidence:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # ubuntu-latest is the fleet Nix+KVM runner (matches flake-check and ks/os VM gates);
+    # vars.CI_RUNNER resolves to ubuntu-nano which does not provide KVM.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [gnome, hyprland]
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          github-server-url: https://git.ncrmro.com
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check path gate
+        id: gate
+        env:
+          EVENT_NAME: ${{ forgejo.event_name }}
+          BASE_SHA: ${{ forgejo.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "${BASE_SHA}...HEAD")
+          if grep -Eq '^(flake\.(nix|lock)|\.forgejo/workflows/(validate|release)\.yaml|modules/|templates/|tests/(default\.nix|lib/|gnome-digital-twin\.nix|hyprland-digital-twin\.nix))' <<<"$changed"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify Nix daemon availability
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          command -v nix >/dev/null 2>&1 || { echo "::error::nix is required on the VM test runner" >&2; exit 1; }
+          nix --version
+          nix store info
+      - name: Run ${{ matrix.environment }} digital twin VM test
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          nix build -o twin-result -L ".#vmTests.${{ matrix.environment }}-digital-twin"
+          mkdir -p evidence-upload
+          cp -rL twin-result/. evidence-upload/
+          ls -lh evidence-upload/
+          test -s evidence-upload/manifest.json
+          test "$(find evidence-upload -maxdepth 1 -name '*.png' | wc -l)" -ge 3
+      - name: Upload ${{ matrix.environment }} digital twin screenshot evidence
+        if: steps.gate.outputs.run == 'true'
+        uses: https://data.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e
+        with:
+          name: desktop-digital-twin-${{ matrix.environment }}
+          path: evidence-upload/
+          retention-days: 30

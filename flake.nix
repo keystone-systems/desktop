@@ -132,7 +132,11 @@
         "template-binaries"
       ];
       # NixOS VM tests, which need KVM.
-      vmTestNames = [ "template-dotfiles-twin" ];
+      vmTestNames = [
+        "template-dotfiles-twin"
+        "gnome-digital-twin"
+        "hyprland-digital-twin"
+      ];
     in
     {
       nixosModules = {

@@ -17,6 +17,10 @@ in
     };
     systemd.user.services.swayosd = {
       Unit = {
+        ConditionEnvironment = mkForce [
+          "WAYLAND_DISPLAY"
+          "HYPRLAND_INSTANCE_SIGNATURE"
+        ];
         After = [ "graphical-session.target" ];
         PartOf = [ "graphical-session.target" ];
         Requisite = [ "graphical-session.target" ];

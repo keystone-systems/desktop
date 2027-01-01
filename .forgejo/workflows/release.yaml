@@ -8,6 +8,42 @@ concurrency:
   group: release-main
   cancel-in-progress: false
 jobs:
+  release-evidence:
+    if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
+    # ubuntu-latest is the fleet Nix+KVM runner (vars.CI_RUNNER resolves to ubuntu-nano without KVM).
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [gnome, hyprland]
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          github-server-url: https://git.ncrmro.com
+          persist-credentials: false
+      - name: Verify Nix daemon availability
+        run: |
+          set -euo pipefail
+          command -v nix >/dev/null 2>&1 || { echo "::error::nix is required on the VM test runner" >&2; exit 1; }
+          nix --version
+          nix store info
+      - name: Build ${{ matrix.environment }} digital twin release evidence
+        run: |
+          set -euo pipefail
+          nix build -o twin-result -L ".#vmTests.${{ matrix.environment }}-digital-twin"
+          mkdir -p release-evidence
+          cp -rL twin-result/. release-evidence/
+          ls -lh release-evidence/
+          test -s release-evidence/manifest.json
+          test "$(find release-evidence -maxdepth 1 -name '*.png' | wc -l)" -ge 3
+      - name: Upload ${{ matrix.environment }} release screenshot evidence
+        uses: https://data.forgejo.org/forgejo/upload-artifact@16871d9e8cfcf27ff31822cac382bbb5450f1e1e
+        with:
+          name: release-evidence-${{ matrix.environment }}-${{ github.ref_name }}
+          path: release-evidence/
+          retention-days: 90
+
   mirror:
     if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ${{ vars.CI_RUNNER }}

@@ -77,7 +77,10 @@ in
       systemd.user.services.walker = {
         Unit = {
           Description = "Walker - Application Runner";
-          ConditionEnvironment = "WAYLAND_DISPLAY";
+          ConditionEnvironment = [
+            "WAYLAND_DISPLAY"
+            "HYPRLAND_INSTANCE_SIGNATURE"
+          ];
           After = [
             "graphical-session.target"
             "elephant.service"
@@ -96,6 +99,7 @@ in
       systemd.user.services.elephant = {
         Unit = {
           Description = "Elephant - Walker Data Provider";
+          ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
           After = [ "graphical-session.target" ];
           PartOf = [ "graphical-session.target" ];
           Requisite = [ "graphical-session.target" ];

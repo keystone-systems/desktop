@@ -12,6 +12,14 @@ let
       lib.filterAttrs (_: type: type == "directory") (builtins.readDir "${desktopInputs.omarchy}/themes")
     )
   );
+  terminalThemeCatalog = "${builtins.path {
+    name = "keystone-terminal-themes";
+    path = desktopInputs.terminalThemeCatalog;
+  }}";
+  desktopThemeCatalog = "${builtins.path {
+    name = "keystone-desktop-themes";
+    path = desktopInputs.desktopSelf.lib.templatesPath + "/themes/.config/themes";
+  }}";
   omarchyThemeCatalog = pkgs.linkFarm "omarchy-theme-catalog" (
     map (name: {
       inherit name;
@@ -119,7 +127,7 @@ in
       keystone.terminal.theme.catalogs = lib.mkBefore [
         {
           name = "terminal";
-          path = desktopInputs.terminalThemeCatalog;
+          path = terminalThemeCatalog;
         }
       ];
     })
@@ -137,7 +145,7 @@ in
       keystone.terminal.theme.catalogs = [
         {
           name = "terminal";
-          path = desktopInputs.terminalThemeCatalog;
+          path = terminalThemeCatalog;
         }
         {
           name = "omarchy";
@@ -145,7 +153,7 @@ in
         }
         {
           name = "desktop";
-          path = desktopInputs.desktopSelf.lib.templatesPath + "/themes/.config/themes";
+          path = desktopThemeCatalog;
         }
       ];
       keystone.terminal.theme.adapters = lib.mkAfter [

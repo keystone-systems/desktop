@@ -78,6 +78,7 @@ let
   graphicalService = description: execStart: {
     Unit = {
       Description = description;
+      ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
       PartOf = [ "graphical-session.target" ];
       After = [ "graphical-session.target" ];
       Requisite = [ "graphical-session.target" ];
@@ -295,6 +296,7 @@ in
     systemd.user.services.hyprpaper = {
       Unit = {
         Description = "Hyprland wallpaper daemon";
+        ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         Requisite = [ "graphical-session.target" ];
@@ -306,6 +308,7 @@ in
     systemd.user.services.keystone-hyprland-power-log = mkIf cfg.powerDebug.enable {
       Unit = {
         Description = "Preserve existing Hyprland compositor logs";
+        ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
         PartOf = [ "graphical-session.target" ];
         After = [
           "graphical-session.target"

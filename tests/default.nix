@@ -439,6 +439,24 @@ let
     else
       false
   ) persistentGraphicalServices;
+  hasHyprlandSessionGuard =
+    unit:
+    let
+      cond = unit.Unit.ConditionEnvironment or null;
+    in
+    if builtins.isString cond then
+      cond == hypridleSessionCondition
+    else if builtins.isList cond then
+      lib.elem hypridleSessionCondition cond
+    else
+      false;
+  unguardedGraphicalServices = lib.filter (
+    name:
+    if builtins.hasAttr name homeStandalone.config.systemd.user.services then
+      !(hasHyprlandSessionGuard homeStandalone.config.systemd.user.services.${name})
+    else
+      false
+  ) persistentGraphicalServices;
   missingGraphicalServiceExecStarts = lib.filter (
     name:
     if builtins.hasAttr name homeStandalone.config.systemd.user.services then
@@ -1035,6 +1053,7 @@ in
         missing = lib.concatStringsSep " " missingGraphicalServices;
         missingExecStarts = lib.concatStringsSep " " missingGraphicalServiceExecStarts;
         misordered = lib.concatStringsSep " " misorderedGraphicalServices;
+        unguarded = lib.concatStringsSep " " unguardedGraphicalServices;
         hyprsunsetCondition = homeStandalone.config.systemd.user.services.hyprsunset.Service.ExecCondition;
         configuredDefaultServiceErrors = lib.concatStringsSep " " configuredDefaultServiceErrors;
         standaloneHasAudioDefaults = lib.boolToString (
@@ -1055,6 +1074,10 @@ in
         fi
         if [ -n "$misordered" ]; then
           echo "FAIL: graphical services do not follow the lock gate: $misordered" >&2
+          exit 1
+        fi
+        if [ -n "$unguarded" ]; then
+          echo "FAIL: Hyprland-only graphical services lack ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE: $unguarded" >&2
           exit 1
         fi
         if [ -n "$missingExecStarts" ]; then
@@ -2768,6 +2791,22 @@ in
   };
   desktop-uwsm-migration = import ./module/desktop-uwsm-migration.nix { inherit pkgs; };
   template-dotfiles-twin = import ./template-dotfiles-twin.nix {
+    inherit
+      self
+      nixpkgs
+      home-manager
+      system
+      ;
+  };
+  gnome-digital-twin = import ./gnome-digital-twin.nix {
+    inherit
+      self
+      nixpkgs
+      home-manager
+      system
+      ;
+  };
+  hyprland-digital-twin = import ./hyprland-digital-twin.nix {
     inherit
       self
       nixpkgs

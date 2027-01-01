@@ -16,6 +16,7 @@ in
     systemd.user.services.mako = {
       Unit = {
         Description = "Mako notification daemon";
+        ConditionEnvironment = "HYPRLAND_INSTANCE_SIGNATURE";
         After = [ "graphical-session.target" ];
         PartOf = [ "graphical-session.target" ];
         Requisite = [ "graphical-session.target" ];
